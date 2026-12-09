@@ -1,6 +1,6 @@
 id=clash_android_tproxy
-name=Clash Android TPROXY
+name=Wings TPROXY
 version=1.3.0
 versionCode=5
-author=Clash Android
-description=Native UID 0 TPROXY for Clash Android. Start and stop the selected profile from the app.
+author=Wings
+description=Native UID 0 TPROXY for Wings. Start and stop the selected profile from the app.

@@ -48,7 +48,7 @@ class TunService : VpnService() {
 	) {
 		val builder =
 			Builder()
-				.setSession("ClashRS VPNService")
+				.setSession("Wings")
 				.addAddress("10.0.0.1", 30)
 				.addRoute("0.0.0.0", 0)
 				.addDnsServer("10.0.0.2")

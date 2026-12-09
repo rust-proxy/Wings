@@ -23,7 +23,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.core.content.ContextCompat
 import rs.clash.android.data.AppData
 import rs.clash.android.diagnostics.ProxyDiagnostics
-import rs.clash.android.theme.ClashAndroidTheme
+import rs.clash.android.theme.WingsTheme
 import rs.clash.android.ui.AppUpdateDialog
 import rs.clash.android.util.manualUiScale
 import rs.clash.android.util.recommendedUiScale
@@ -79,7 +79,7 @@ class MainActivity : ComponentActivity() {
 		requestNotificationPermission()
 
 		setContent {
-			ClashAndroidTheme {
+			WingsTheme {
 				val lightSurface = MaterialTheme.colorScheme.surface.luminance() > 0.5f
 				LaunchedEffect(lightSurface) {
 					val bars =

@@ -194,7 +194,7 @@ def prepare(device):
     device.install(ROOT / "traffic-test/build/outputs/apk/debug/traffic-test-debug.apk")
     device.install(ROOT / "traffic-test/build/outputs/apk/androidTest/debug/traffic-test-debug-androidTest.apk")
     module = "/data/local/tmp/clash-test-module.zip"
-    device.adb("push", ROOT / "build/kernelsu/clash-android-tproxy.zip", module)
+    device.adb("push", ROOT / "build/kernelsu/wings-tproxy.zip", module)
     device.root("/data/adb/ksud", "module", "install", module)
     # KernelSU stages upgrades until reboot. Avoid silently testing an older launcher.
     active = "/data/adb/modules/clash_android_tproxy/bin"

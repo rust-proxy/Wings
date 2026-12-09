@@ -1,4 +1,4 @@
-"""Operate Clash controls and the Android VPN consent dialog on the English test AVD."""
+"""Operate Wings controls and the Android VPN consent dialog on the English test AVD."""
 
 import re
 import time
@@ -37,7 +37,7 @@ class ClashUi:
             if node is not None:
                 self.tap(node)
                 return
-        raise RuntimeError(f"Clash control not found: {title}")
+        raise RuntimeError(f"Wings control not found: {title}")
 
     def scroll(self, screen, down):
         node = screen.find(".//node[@scrollable='true']")

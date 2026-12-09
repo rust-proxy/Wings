@@ -1,10 +1,10 @@
-# Clash Android
+# Wings
 
-Clash Android 是基于 clash-rs 的 Android 代理客户端，支持 Android 7.0（API 24）及以上版本。VPN 模式支持分应用代理。安装 KernelSU 模块后，可用 TPROXY 代理设备的 TCP 和 UDP 流量，并保留系统 VPN 槽位。
+Wings 是基于 clash-rs 的 Android 代理客户端，支持 Android 7.0（API 24）及以上版本。VPN 模式支持分应用代理。安装 KernelSU 模块后，可用 TPROXY 代理设备的 TCP 和 UDP 流量，并保留系统 VPN 槽位。
 
 ## 下载
 
-按设备架构选择 `arm64-v8a`、`armeabi-v7a` 或 `x86_64` 的 APK，也可以安装包含三种架构的通用包。[下载 APK](https://github.com/rust-proxy/clash-android/releases)
+按设备架构选择 `arm64-v8a`、`armeabi-v7a` 或 `x86_64` 的 APK，也可以安装包含三种架构的通用包。[下载 APK](https://github.com/rust-proxy/Wings/releases)
 
 ## VPN 快速上手
 
@@ -19,7 +19,7 @@ Clash Android 是基于 clash-rs 的 Android 代理客户端，支持 Android 7.
 ## KernelSU TPROXY
 
 1. 先停止当前代理，然后进入「设置 → 代理模式」选择 KernelSU TPROXY。
-2. 点击「安装或更新模块」，在 KernelSU 管理器中确认安装，并在「超级用户」里为 Clash Android 授予权限。
+2. 点击「安装或更新模块」，在 KernelSU 管理器中确认安装，并在「超级用户」里为 Wings 授予权限。
 3. 返回首页启动代理。从最近任务划掉或强行停止 App 后，代理仍会运行。要停止代理并清理规则，请重新打开 App，点击首页的停止按钮。
 
 ### DNS、IPv6 与 fwmark 说明
@@ -50,7 +50,7 @@ Android 入口 `:app` 负责 Compose 页面、ViewModel 生命周期、VPN 服�
 | `./gradlew :shared:jvmTest :shared:testAndroidHostTest` | 在开发机上运行共享层的 JVM 和 Android 宿主测试 |
 | `just phone` | 构建仅含 `arm64-v8a` 的 Debug APK |
 | `just build` | 构建三架构 Debug APK（Windows 可用 `.\gradlew.bat :app:assembleDebug`） |
-| `just module` | 生成三架构模块包 `build/kernelsu/clash-android-tproxy.zip` |
+| `just module` | 生成三架构模块包 `build/kernelsu/wings-tproxy.zip` |
 
 生成绑定、构建 APK 和打包 KernelSU 模块时，Rust 产物都会写入 Cargo 配置的 target 目录。可在 `.cargo/config.toml` 中设置 `build.target-dir`，或通过环境变量 `CARGO_TARGET_DIR` 临时覆盖。
 

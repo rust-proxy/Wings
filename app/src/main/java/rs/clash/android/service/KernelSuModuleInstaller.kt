@@ -38,7 +38,7 @@ internal suspend fun requestKernelSuModuleInstall(context: Context) {
 				val (_, abi) = findTproxyCore(context.applicationInfo.installedApks)
 				val directory = File(context.cacheDir, "kernelsu")
 				val temp = File.createTempFile("module-", ".tmp", directory.apply { mkdirs() })
-				val zip = File(directory, "clash-android-tproxy-$abi.zip")
+				val zip = File(directory, "wings-tproxy-$abi.zip")
 				try {
 					ZipOutputStream(temp.outputStream().buffered()).use { archive ->
 						for (entry in context.assets.list("kernelsu").orEmpty()) {

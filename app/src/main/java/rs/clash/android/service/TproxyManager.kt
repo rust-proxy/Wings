@@ -78,7 +78,7 @@ internal object TproxyManager {
 				active
 			}
 		val launcher = File(module, "bin/$abi/clash-tproxy")
-		check(File(module, "protocol-1").isFile && launcher.isFile && launcher.canExecute()) { "Install the Clash Android TPROXY module" }
+		check(File(module, "protocol-1").isFile && launcher.isFile && launcher.canExecute()) { "Install the Wings TPROXY module" }
 		return launcher
 	}
 

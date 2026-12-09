@@ -39,7 +39,7 @@ def authorize(device, apk, package, abi):
         raise RuntimeError("KernelSU Manager did not report a working kernel module")
 
     # The pinned manager's paged app list may omit its rows from the accessibility
-    # tree. Clash is the only installed third-party client on the fresh 1080x2400 AVD.
+    # tree. Wings is the only installed third-party client on the fresh 1080x2400 AVD.
     # Always verify the package on the profile screen before touching a grant.
     while time.monotonic() < deadline:
         tree = screen(shell)
@@ -58,4 +58,4 @@ def authorize(device, apk, package, abi):
         else:
             shell("input", "tap", "386", "640")
     else:
-        raise RuntimeError("Clash profile did not open")
+        raise RuntimeError("Wings profile did not open")

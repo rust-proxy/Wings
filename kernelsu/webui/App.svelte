@@ -106,7 +106,7 @@
     {#if snapshot === null}
       <section>{busy ? "正在读取内核状态…" : "未能获取内核状态"}</section>
     {:else if !snapshot.length}
-      <section class="empty"><h3>内核未运行</h3><p class="hint">在 Clash Android 启动 KernelSU TPROXY 后可查看流量和连接。</p></section>
+      <section class="empty"><h3>内核未运行</h3><p class="hint">在 Wings 启动 KernelSU TPROXY 后可查看流量和连接。</p></section>
     {:else}
       {#each snapshot as core (core.pid)}
         <Overview {core} samples={history[core.pid]?.points ?? []} />

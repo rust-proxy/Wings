@@ -11,4 +11,4 @@ done
 [ -x "$MODPATH/diagnostics" ] || abort "No compatible diagnostics binary."
 # The App can start a freshly installed module as soon as extraction is complete.
 touch "$MODPATH/protocol-1"
-ui_print "Start KernelSU TPROXY from Clash Android."
+ui_print "Start KernelSU TPROXY from Wings."

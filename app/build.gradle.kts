@@ -86,7 +86,7 @@ androidComponents.onVariants { variant ->
 	if (variant.name == "release") {
 		tasks.register<Zip>("packageKernelSuModule") {
 			from(stage.flatMap { it.assets.dir("kernelsu") })
-			archiveFileName.set("clash-android-tproxy.zip")
+			archiveFileName.set("wings-tproxy.zip")
 			destinationDirectory.set(rootProject.layout.buildDirectory.dir("kernelsu"))
 		}
 	}
@@ -188,9 +188,9 @@ android {
 		versionCode = verCode
 		versionName = verName
 		buildConfigField("boolean", "TESTING_CHANNEL", isDevVersion.toString())
-		buildConfigField("String", "UPDATE_REPOSITORY", "\"${env("GITHUB_REPOSITORY") ?: "rust-proxy/clash-android"}\"")
+		buildConfigField("String", "UPDATE_REPOSITORY", "\"${env("GITHUB_REPOSITORY") ?: "rust-proxy/Wings"}\"")
 
-		resValue("string", "app_name", if (keystore == null) "clash android dev" else "clash android")
+		resValue("string", "app_name", if (keystore == null) "Wings dev" else "Wings")
 		resValue("string", "app_ver", verName)
 
 		testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

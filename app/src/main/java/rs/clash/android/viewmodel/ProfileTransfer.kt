@@ -159,7 +159,7 @@ internal class ProfileTransfer(
 				lock?.acquire()
 				val native =
 					withContext(NonCancellable) {
-						openTransfer("Clash · ${Build.MODEL}", "$host/${address.prefixLength}", scratch?.absolutePath)
+						openTransfer("Wings · ${Build.MODEL}", "$host/${address.prefixLength}", scratch?.absolutePath)
 					}
 				try {
 					currentCoroutineContext().ensureActive()

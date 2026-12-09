@@ -38,7 +38,7 @@
     <string name="proxy_starting">Starting…</string>
     <string name="proxy_service_channel">Proxy service</string>
     <string name="proxy_mode">Proxy mode</string>
-    <string name="tproxy_authorization_hint">Grant Clash Android superuser access in KernelSU Manager. TPROXY keeps running after you exit or force-stop the app. Reopen the app to stop the proxy.</string>
+    <string name="tproxy_authorization_hint">Grant Wings superuser access in KernelSU Manager. TPROXY keeps running after you exit or force-stop the app. Reopen the app to stop the proxy.</string>
     <string name="tproxy_system_dns">Intercept system DNS</string>
     <string name="ksu_install_module">Install or update module</string>
     <string name="ksu_install_module_desc">Build the TPROXY module for this device and open it in KernelSU Manager.</string>
@@ -47,7 +47,7 @@
     <string name="tproxy_system_dns_desc">Resolve device-wide plaintext DNS through Clash (UDP and TCP port 53).</string>
     <string name="mode_tproxy">KernelSU TPROXY</string>
     <string name="proxy_mode_stop_first">Stop the proxy before changing modes.</string>
-    <string name="tproxy_failed">TPROXY failed. Enable the Clash Android TPROXY module in KernelSU, grant Clash Android superuser access, and check kernel TPROXY support.</string>
+    <string name="tproxy_failed">TPROXY failed. Enable the Wings TPROXY module in KernelSU, grant Wings superuser access, and check kernel TPROXY support.</string>
     <string name="stat_vpn">VPN</string>
     <string name="stat_vpn_running">Running</string>
     <string name="stat_vpn_stopped">Stopped</string>
@@ -122,7 +122,7 @@
     <string name="cancel">Cancel</string>
 
     <!-- About Screen -->
-    <string name="about_app_name">Clash Android</string>
+    <string name="about_app_name">Wings</string>
     <string name="about_version">Version</string>
     <string name="about_description">Clash based Android VPN client</string>
     <string name="about_developer">Developer</string>
@@ -139,8 +139,8 @@
     <string name="restart_confirm_message">The proxy will reconnect using the current configuration. Existing proxy connections will close.</string>
     <string name="confirm">Confirm</string>
     <string name="profile_update_proxy_configured">This update will use the configured HTTP proxy: %1$s</string>
-    <string name="profile_update_proxy_clash">Clash is running. This update will use its HTTP proxy: %1$s</string>
-    <string name="profile_update_proxy_none">Clash is not running. This update will not use an HTTP proxy.</string>
+    <string name="profile_update_proxy_clash">The Clash core is running. This update will use its HTTP proxy: %1$s</string>
+    <string name="profile_update_proxy_none">The Clash core is not running. This update will not use an HTTP proxy.</string>
     <string name="profile_import_success">Profile imported</string>
     <string name="profile_import_failed">Failed to import profile: %1$s</string>
     <string name="profile_activate_success">Switched to profile: %1$s</string>
@@ -165,7 +165,7 @@
     <string name="profile_next">Next</string>
     <string name="profile_local_description">Choose a Clash configuration file on this device and give it a name to import it.</string>
     <string name="profile_remote_description">Download a profile from a subscription URL. You can update it later using the same URL.</string>
-    <string name="profile_receive_description">Receive a profile on the same network. Clash validates it before import. An included subscription URL makes it a remote profile. Duplicate names are numbered.</string>
+    <string name="profile_receive_description">Receive a profile on the same network. Wings validates it before import. An included subscription URL makes it a remote profile. Duplicate names are numbered.</string>
     <string name="profile_config_name">Profile Name</string>
     <string name="profile_subscription_url">Subscription URL</string>
     <string name="profile_downloading">Downloading profile...</string>
@@ -209,7 +209,7 @@
     <string name="lan_receive_subscription">Includes a subscription URL. You can update this remote profile manually after import.</string>
     <string name="lan_imported_remote">Imported remote profile “%1$s” with its subscription URL.</string>
     <string name="lan_invalid_subscription">Invalid subscription URL. An HTTP or HTTPS URL is required.</string>
-    <string name="lan_invalid">Clash rejected the configuration. Nothing was imported.</string>
+    <string name="lan_invalid">Wings rejected the configuration. Nothing was imported.</string>
     <string name="lan_failed">Operation failed. Check the LAN connection and the other device, then retry.</string>
     <string name="lan_size">Choose a profile between 1 byte and 16 MiB.</string>
     <string name="lan_permission">Allow local network access in system settings to use LocalSend.</string>

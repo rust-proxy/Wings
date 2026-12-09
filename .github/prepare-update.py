@@ -37,7 +37,7 @@ def prepare(metadata_file, destination, version, changelog):
         if abi in manifest["assets"]:
             raise ValueError(f"Duplicate ABI: {abi}")
         source = metadata_file.parent / element["outputFile"]
-        target = destination / f"clash-android-{version}-{abi}.apk"
+        target = destination / f"wings-{version}-{abi}.apk"
         shutil.copyfile(source, target)
         with target.open("rb") as apk:
             digest = hashlib.file_digest(apk, "sha256").hexdigest()

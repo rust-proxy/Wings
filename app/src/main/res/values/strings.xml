@@ -37,7 +37,7 @@
     <string name="proxy_starting">正在启动…</string>
     <string name="proxy_service_channel">代理服务</string>
     <string name="proxy_mode">代理模式</string>
-    <string name="tproxy_authorization_hint">请先在 KernelSU 管理器中授予 Clash Android 超级用户权限。退出或强行停止 App 后，TPROXY 会继续运行。要停止代理，请重新打开 App 并在首页停止。</string>
+    <string name="tproxy_authorization_hint">请先在 KernelSU 管理器中授予 Wings 超级用户权限。退出或强行停止 App 后，TPROXY 会继续运行。要停止代理，请重新打开 App 并在首页停止。</string>
     <string name="tproxy_system_dns">接管系统 DNS</string>
     <string name="ksu_install_module">安装或更新模块</string>
     <string name="ksu_install_module_desc">为当前设备生成 TPROXY 模块，并交给 KernelSU 管理器安装。</string>
@@ -46,7 +46,7 @@
     <string name="tproxy_system_dns_desc">使用 Clash 解析全设备的明文 DNS 请求（UDP 和 TCP 53）。</string>
     <string name="mode_tproxy">KernelSU TPROXY</string>
     <string name="proxy_mode_stop_first">请先停止代理，再切换模式。</string>
-    <string name="tproxy_failed">TPROXY 操作失败。请在 KernelSU 中安装并启用 Clash Android TPROXY 模块，授权 Clash Android，并确认内核支持 TPROXY。</string>
+    <string name="tproxy_failed">TPROXY 操作失败。请在 KernelSU 中安装并启用 Wings TPROXY 模块，授权 Wings，并确认内核支持 TPROXY。</string>
     <string name="stat_vpn">VPN</string>
     <string name="stat_vpn_running">运行中</string>
     <string name="stat_vpn_stopped">已停止</string>
@@ -121,7 +121,7 @@
     <string name="cancel">取消</string>
 
     <!-- About Screen -->
-    <string name="about_app_name">Clash Android</string>
+    <string name="about_app_name">Wings</string>
     <string name="about_version">版本</string>
     <string name="about_description">基于 Clash 的 Android VPN 客户端</string>
     <string name="about_developer">开发者</string>
@@ -144,7 +144,7 @@
     <string name="profile_next">下一步</string>
     <string name="profile_local_description">从本机选择 Clash 配置文件，命名后导入。</string>
     <string name="profile_remote_description">输入订阅链接下载配置，以后可从同一链接更新。</string>
-    <string name="profile_receive_description">从同一局域网接收配置。Clash 校验通过后导入，附带订阅链接时保存为远程配置，重名时自动编号。</string>
+    <string name="profile_receive_description">从同一局域网接收配置。Wings 校验通过后导入，附带订阅链接时保存为远程配置，重名时自动编号。</string>
     <string name="profile_config_name">配置名称</string>
     <string name="profile_subscription_url">订阅 URL</string>
     <string name="profile_downloading">正在下载配置...</string>
@@ -208,7 +208,7 @@
     <string name="lan_receive_subscription">附带订阅链接，接收后可手动更新此远程配置。</string>
     <string name="lan_imported_remote">已导入远程配置「%1$s」并保存订阅链接。</string>
     <string name="lan_invalid_subscription">订阅链接无效，需要 HTTP 或 HTTPS 链接。</string>
-    <string name="lan_invalid">Clash 校验失败，未导入配置。</string>
+    <string name="lan_invalid">Wings 校验失败，未导入配置。</string>
     <string name="lan_failed">操作失败，请检查局域网连接及对方设备后重试。</string>
     <string name="lan_size">请选择 1 字节至 16 MiB 的配置文件。</string>
     <string name="lan_permission">请在系统设置中允许访问局域网，以使用 LocalSend。</string>
