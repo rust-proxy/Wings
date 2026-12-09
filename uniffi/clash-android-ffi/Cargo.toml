@@ -62,21 +62,4 @@ libc = "0.2"
 hyper-rustls = { version = "0.27", features = ["rustls-platform-verifier", "http1", "tls12", "logging", "aws-lc-rs"] }
 
 [dependencies.clash-lib]
-package = "clash-lib"
-branch = "andorid"
-git = "https://github.com/ibigbug/clash-rs.git"
-features = [
-    "tuic",
-    "naive-static",
-    "naive-download",
-    "shadowquic",
-    "shadowsocks",
-    "tun",
-    "tproxy",
-    "wireguard",
-    "tailscale",
-    "ssh",
-    "zero_copy",
-    "aws-lc-rs"
-]
-default-features = false
+workspace = true

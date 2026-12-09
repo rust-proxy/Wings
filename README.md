@@ -1,14 +1,29 @@
 # Wings
 
-Wings 是基于 clash-rs 的 Android 代理客户端，支持 Android 7.0（API 24）及以上版本。VPN 模式支持分应用代理。安装 KernelSU 模块后，可用 TPROXY 代理设备的 TCP 和 UDP 流量，并保留系统 VPN 槽位。
+Wings 是基于 clash-rs 的 Android 和桌面代理客户端。Android 7.0（API 24）及以上版本支持 VPN 分应用代理。安装 KernelSU 模块后，可用 TPROXY 代理设备的 TCP 和 UDP 流量，并保留系统 VPN 槽位。
 
-## 下载
+## Android 下载
 
 按设备架构选择 `arm64-v8a`、`armeabi-v7a` 或 `x86_64` 的 APK，也可以安装包含三种架构的通用包。[下载 APK](https://github.com/rust-proxy/Wings/releases)
 
 Wings 的正式包名为 `rs.wings.android`，调试包名为 `rs.wings.android.dev`。原 Clash Android 用户需要手动安装 Wings，两款应用可以共存。请在旧应用仍可用时，通过文件或 LocalSend 将配置导入 Wings，或在 Wings 中重新添加订阅。
 
-## VPN 快速上手
+## 桌面端
+
+在 Windows、macOS 或 Linux 上打开 Wings，选择本地 Clash YAML 文件，点击「启动」。将需要代理的应用指向窗口显示的 HTTP 或 SOCKS 地址。可以在窗口中切换节点和测速，关闭窗口会停止内核。
+
+内核以配置文件所在目录为工作目录，按该目录解析相对路径。配置未定义入站、入站提供者或 TUN 时，Wings 使用本机混合代理端口 `127.0.0.1:7890`。控制器由 Wings 管理，每次启动使用独立的回环端口和凭据。
+
+从源码运行需要 JDK 25、Rust 和宿主平台的 C/C++ 编译工具链。在仓库根目录执行以下命令。Windows 使用 `.\gradlew.bat`。
+
+| 命令 | 用途 |
+| --- | --- |
+| `./gradlew --configure-on-demand :desktop:run` | 启动 Compose 桌面窗口 |
+| `./gradlew --configure-on-demand :desktop:test` | 使用随应用构建的 clash-rs 运行本地回环测试 |
+| `./gradlew --configure-on-demand :desktop:createDistributable` | 生成自带 JVM 和代理内核的应用目录 |
+| `./gradlew --configure-on-demand :desktop:packageDistributionForCurrentOS` | 在目标系统上构建 Windows MSI、macOS DMG 或 Linux DEB |
+
+## Android VPN 快速上手
 
 1. 在「配置」页导入本地文件或订阅链接，然后激活该配置。
 2. 回到首页启动代理。首次启动时，按系统提示授予 VPN 连接权限。

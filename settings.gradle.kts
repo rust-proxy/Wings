@@ -19,4 +19,5 @@ rootProject.name = "Wings"
 include(":app")
 include(":core")
 include(":shared")
+include(":desktop")
 include(":traffic-test")

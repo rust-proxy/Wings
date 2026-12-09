@@ -3,6 +3,7 @@
 members = [
     "clash-android-ffi",
     "uniffi-bindgen",
+    "desktop-core",
 ]
 resolver = "2"
 
@@ -13,6 +14,26 @@ edition = "2024"
 [workspace.dependencies]
 uniffi = { version = "0.33.0", features = ["tokio"] }
 async-compat = "0.2.5"
+
+[workspace.dependencies.clash-lib]
+package = "clash-lib"
+branch = "andorid"
+git = "https://github.com/ibigbug/clash-rs.git"
+features = [
+    "tuic",
+    "naive-static",
+    "naive-download",
+    "shadowquic",
+    "shadowsocks",
+    "tun",
+    "tproxy",
+    "wireguard",
+    "tailscale",
+    "ssh",
+    "zero_copy",
+    "aws-lc-rs"
+]
+default-features = false
 
 [profile.release]
 opt-level = "z"

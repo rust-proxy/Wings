@@ -1,0 +1,54 @@
+name: Desktop
+
+on:
+  pull_request:
+    branches: [main]
+    paths: &desktop-paths
+      - 'desktop/**'
+      - 'shared/**'
+      - 'uniffi/desktop-core/**'
+      - 'uniffi/Cargo.*'
+      - 'gradle/**'
+      - 'gradle.properties'
+      - '*.gradle.kts'
+      - 'buildSrc/**'
+      - 'app/src/main/ic_launcher-playstore.png'
+      - '.github/workflows/desktop.yml'
+  push:
+    branches: [main]
+    paths: *desktop-paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v6.4.1
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build and test the desktop distribution
+        shell: bash
+        run: ./gradlew --configure-on-demand :desktop:test :desktop:packageDistributionForCurrentOS
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Wings-${{ runner.os }}-${{ runner.arch }}
+          path: |
+            desktop/build/compose/binaries/main/msi/*.msi
+            desktop/build/compose/binaries/main/dmg/*.dmg
+            desktop/build/compose/binaries/main/deb/*.deb
+          if-no-files-found: error
