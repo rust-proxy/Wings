@@ -1,49 +1,39 @@
 package rs.wings.desktop
 
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import kotlinx.coroutines.launch
-import rs.wings.android.service.VpnSessionState
 import java.awt.Dimension
 import java.awt.FileDialog
 import java.awt.Frame
 import java.io.File
 import java.util.prefs.Preferences
+import javax.imageio.ImageIO
 
 fun main() =
 	application {
 		val scope = rememberCoroutineScope()
 		val session = remember { DesktopSession(scope) }
+		val windowState = rememberWindowState(width = 960.dp, height = 640.dp)
 		LaunchedEffect(session) { session.observe() }
 		Window(
 			onCloseRequest = {
@@ -53,11 +43,14 @@ fun main() =
 				}
 			},
 			title = "Wings",
-			state = rememberWindowState(width = 840.dp, height = 620.dp),
+			state = windowState,
 		) {
 			window.minimumSize = Dimension(530, 390)
+			LaunchedEffect(window) {
+				window.iconImage = ImageIO.read(checkNotNull(DesktopPage::class.java.getResource("/wings.png")))
+			}
 			MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
-				Surface(Modifier.fillMaxSize()) { DesktopApp(window, session) }
+				Surface(Modifier.fillMaxSize()) { DesktopApp(window, session, visible = !windowState.isMinimized) }
 			}
 		}
 	}
@@ -66,87 +59,79 @@ fun main() =
 private fun DesktopApp(
 	window: Frame,
 	session: DesktopSession,
+	visible: Boolean,
 ) {
 	val prefs = remember { Preferences.userNodeForPackage(DesktopCore::class.java) }
 	var profile by remember { mutableStateOf(prefs.get("profile", null)?.let(::File)) }
+	var preferredTun by remember { mutableStateOf(prefs.getBoolean("tun", false)) }
 	val state by session.state.collectAsState()
-	var tun by remember { mutableStateOf(prefs.getBoolean("tun", false)) }
+	val profileName = session.active?.name ?: profile?.name
+	val tun = session.active != null || preferredTun
 	LaunchedEffect(session.active?.id) {
-		if (session.active != null) tun = true
+		if (session.active != null) preferredTun = true
 	}
-	Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-		Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-			Text(
-				when (state) {
-					VpnSessionState.Stopped -> label("stopped")
-					is VpnSessionState.Starting -> label("starting")
-					is VpnSessionState.Ready -> label("running")
-				},
-				Modifier.weight(1f),
-				style = MaterialTheme.typography.headlineSmall,
-			)
-			Button(
-				onClick = {
-					if (state.running) session.stop() else profile?.let { session.start(it, tun) }
-				},
-				enabled = !session.busy && (state.running || profile != null),
-			) { Text(label(if (state.running) "stop" else "start")) }
-		}
-		Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-			for (mode in listOf(false, true)) {
-				FilterChip(
-					selected = mode == tun,
-					enabled = !session.busy && !state.running,
-					onClick = {
-						tun = mode
-						prefs.putBoolean("tun", mode)
-					},
-					label = { Text(label(if (mode) "tun" else "manual")) },
-				)
+	val editable = !session.busy && !state.running
+	var page by rememberSaveable { mutableStateOf(DesktopPage.Overview) }
+	val chooseFile: () -> Unit = {
+		val dialog = FileDialog(window, label("choose"), FileDialog.LOAD)
+		try {
+			dialog.directory = profile?.parent
+			dialog.isVisible = true
+			dialog.files.firstOrNull()?.let {
+				profile = it
+				prefs.put("profile", it.absolutePath)
 			}
+		} finally {
+			dialog.dispose()
 		}
-		if (tun && !state.running) {
-			Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-				TextButton(onClick = { session.manage(true) }, enabled = !session.busy) {
-					Text(label(if (session.installed) "upgradeService" else "installService"))
-				}
-				if (session.installed) {
-					TextButton(onClick = { session.manage(false) }, enabled = !session.busy) { Text(label("removeService")) }
-				}
-			}
-		}
-		Card {
-			Row(
-				Modifier.fillMaxWidth().padding(16.dp),
-				horizontalArrangement = Arrangement.spacedBy(16.dp),
-				verticalAlignment = Alignment.CenterVertically,
-			) {
-				Column(Modifier.weight(1f)) {
-					Text(label("profile"), style = MaterialTheme.typography.labelMedium)
-					SelectionContainer { Text(session.active?.name ?: profile?.path ?: label("noProfile")) }
-				}
-				OutlinedButton(
-					enabled = !session.busy && !state.running,
-					onClick = {
-						val dialog = FileDialog(window, label("choose"), FileDialog.LOAD)
-						try {
-							dialog.directory = profile?.parent
-							dialog.isVisible = true
-							dialog.files.firstOrNull()?.let {
-								profile = it
-								prefs.put("profile", it.absolutePath)
-							}
-						} finally {
-							dialog.dispose()
+	}
+	DesktopLayout(page, onNavigate = { page = it }, error = session.error) {
+		when (page) {
+			DesktopPage.Overview ->
+				OverviewPage(
+					session = session.state,
+					controller = session.controller,
+					visible = visible,
+					tun = tun,
+					profileName = profileName,
+					busy = session.busy,
+					onPower = {
+						if (state.running) {
+							session.stop()
+						} else {
+							val file = profile
+							if (file == null) chooseFile() else session.start(file, tun)
 						}
 					},
-				) { Text(label("choose")) }
+					onProfile = { if (profileName == null && editable) chooseFile() else page = DesktopPage.Profile },
+				)
+			DesktopPage.Proxies -> {
+				val controller = session.controller
+				if (controller == null) {
+					PanelEmpty(state)
+				} else {
+					key(controller) { ProxyGroups(controller, session.state, visible) }
+				}
 			}
-		}
-		session.error?.let { SelectionContainer { Text(it, color = MaterialTheme.colorScheme.error) } }
-		session.controller?.let { api ->
-			if (api.endpoints.isNotEmpty()) SelectionContainer { Text(api.endpoints.joinToString("     ")) }
-			ProxyGroups(api, session.state)
+			DesktopPage.Profile ->
+				ProfilePage(
+					name = profileName,
+					path = if (session.active == null) profile?.absolutePath else null,
+					editable = editable,
+					onChoose = chooseFile,
+				)
+			DesktopPage.Settings ->
+				SettingsPage(
+					tun = tun,
+					editable = editable,
+					stopped = !state.running,
+					installed = session.installed,
+					onMode = {
+						preferredTun = it
+						prefs.putBoolean("tun", it)
+					},
+					onManage = session::manage,
+				)
 		}
 	}
 }

@@ -1,9 +1,14 @@
 package rs.wings.desktop
 
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.future.await
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import rs.wings.android.data.MemoryUsage
+import rs.wings.android.data.Overview
+import rs.wings.android.data.OverviewRepository
 import rs.wings.android.data.ProxyInfo
 import rs.wings.android.data.ProxyRepository
 import java.io.IOException
@@ -16,6 +21,18 @@ import java.net.http.HttpResponse
 import java.time.Duration
 
 internal val json = Json { ignoreUnknownKeys = true }
+
+@Serializable
+private object Connection
+
+@Serializable
+private class OverviewSnapshot(
+	val downloadTotal: Long,
+	val uploadTotal: Long,
+	val memory: Long,
+	val connectionCount: Int? = null,
+	val connections: List<Connection>? = null,
+)
 
 @Serializable
 internal class SessionInfo(
@@ -53,10 +70,15 @@ internal class DesktopController private constructor(
 	private val service: TunService?,
 	private val id: String?,
 	val endpoints: List<String>,
+	val supportsOverview: Boolean,
 ) : ProxyRepository,
+	OverviewRepository,
 	AutoCloseable {
-	constructor(session: SessionInfo) : this(session, null, null, session.endpoints)
-	constructor(service: TunService, status: TunStatus) : this(null, service, checkNotNull(status.id), listOf("TUN  ·  PID ${status.pid}"))
+	constructor(session: SessionInfo) : this(session, null, null, session.endpoints, true)
+	constructor(
+		service: TunService,
+		status: TunStatus,
+	) : this(null, service, checkNotNull(status.id), listOf("TUN  ·  PID ${status.pid}"), status.supportsOverview)
 
 	private val client =
 		session?.let {
@@ -92,6 +114,17 @@ internal class DesktopController private constructor(
 	suspend fun checkReady() {
 		request("/version", "status")
 	}
+
+	override suspend fun getOverview(): Overview =
+		withContext(Dispatchers.Default) {
+			val snapshot = json.decodeFromString<OverviewSnapshot>(request("/connections", "overview"))
+			Overview(
+				memory = MemoryUsage(snapshot.memory, 0),
+				connectionCount = snapshot.connectionCount ?: checkNotNull(snapshot.connections).size,
+				downloadTotal = snapshot.downloadTotal,
+				uploadTotal = snapshot.uploadTotal,
+			)
+		}
 
 	override suspend fun getProxies(): List<ProxyInfo> {
 		val mode = json.decodeFromString<ConfigMode>(request("/configs", "mode")).mode

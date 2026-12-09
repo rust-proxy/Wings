@@ -3,6 +3,7 @@ package rs.wings.desktop
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -17,6 +18,7 @@ import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 
 class DesktopCoreTest {
 	@get:Rule
@@ -61,6 +63,7 @@ class DesktopCoreTest {
 										val input = socket.getInputStream().bufferedReader()
 										assertContains(input.readLine(), "/wings ")
 										while (!input.readLine().isNullOrEmpty()) { }
+										assertTrue(api.getOverview().connectionCount > 0)
 										socket.getOutputStream().write(
 											"HTTP/1.1 200 OK\r\nContent-Length: 8\r\nConnection: close\r\n\r\nwings-ok".toByteArray(),
 										)
@@ -79,6 +82,16 @@ class DesktopCoreTest {
 								}
 							echo.join()
 							assertContains(response, "wings-ok")
+							withTimeout(5000) {
+								while (true) {
+									val overview = api.getOverview()
+									if (overview.downloadTotal > 0 && overview.uploadTotal > 0) {
+										assertTrue(checkNotNull(overview.memory).inuse >= 0)
+										break
+									}
+									delay(100)
+								}
+							}
 						}
 						api.selectProxy(group, "REJECT")
 						assertEquals("REJECT", api.getProxies().single { it.name == group }.now)

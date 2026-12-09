@@ -34,6 +34,9 @@ pub enum Request {
     Proxies {
         id: String,
     },
+    Overview {
+        id: String,
+    },
     Select {
         id: String,
         group: String,
@@ -163,12 +166,12 @@ impl Session {
     }
 
     fn info(&self) -> Value {
-        json!({"installed":true,"id":self.id,"pid":self.child.id(),"name":self.name})
+        json!({"installed":true,"id":self.id,"pid":self.child.id(),"name":self.name,"supportsOverview":true})
     }
 
     async fn proxy(&self, op: Request) -> Result<Value> {
         let (id, name) = match &op {
-            Request::Mode { id } | Request::Proxies { id } => (id, None),
+            Request::Mode { id } | Request::Proxies { id } | Request::Overview { id } => (id, None),
             Request::Select { id, group, .. } => (id, Some(group)),
             Request::Delay { id, name } => (id, Some(name)),
             _ => bail!("Invalid proxy operation"),
@@ -185,6 +188,7 @@ impl Session {
         let request = match &op {
             Request::Select { name, .. } => self.client.put(url).json(&json!({"name":name})),
             Request::Mode { .. } => self.client.get("http://localhost/configs"),
+            Request::Overview { .. } => self.client.get("http://localhost/connections"),
             Request::Delay { .. } => {
                 url.path_segments_mut().unwrap().push("delay");
                 url.query_pairs_mut()
@@ -197,6 +201,23 @@ impl Session {
         let response = request.send().await?.error_for_status()?;
         if matches!(op, Request::Select { .. }) {
             return Ok(Value::Null);
+        }
+        if matches!(op, Request::Overview { .. }) {
+            #[derive(Deserialize)]
+            #[serde(rename_all = "camelCase")]
+            struct Snapshot {
+                connections: Vec<serde::de::IgnoredAny>,
+                memory: u64,
+                download_total: u64,
+                upload_total: u64,
+            }
+            let snapshot: Snapshot = response.json().await?;
+            return Ok(json!({
+                "connectionCount": snapshot.connections.len(),
+                "memory": snapshot.memory,
+                "downloadTotal": snapshot.download_total,
+                "uploadTotal": snapshot.upload_total,
+            }));
         }
         let value: Value = response.json().await?;
         if matches!(op, Request::Mode { .. }) {

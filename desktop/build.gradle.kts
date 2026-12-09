@@ -19,8 +19,24 @@ dependencies {
 	implementation(project(":shared"))
 	implementation(compose.desktop.currentOs)
 	implementation(libs.desktop.material3)
+	implementation(libs.desktop.resources)
 	implementation(libs.kotlinx.serialization.json)
 	testImplementation(kotlin("test-junit"))
+	testImplementation(libs.desktop.ui.test)
+}
+
+compose.resources {
+	packageOfResClass = "rs.wings.desktop.resources"
+}
+
+ktlint {
+	filter {
+		exclude("**/rs/wings/desktop/resources/**")
+	}
+}
+
+tasks.processResources {
+	from(rootProject.file("app/src/main/ic_launcher-playstore.png")) { rename { "wings.png" } }
 }
 
 val workspace = rootProject.layout.projectDirectory.dir("uniffi")

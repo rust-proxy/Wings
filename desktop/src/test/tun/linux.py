@@ -232,6 +232,8 @@ try:
     ip("-4", "rule", "del", "pref", "30421", "lookup", "main")
     session = ok("start", profile=profile, name="Test.yaml")
     sid = session["id"]
+    assert session["supportsOverview"]
+    assert "error" in call("overview", id="stale")
     assert "error" in call("start", profile=profile, name="Test.yaml")
     assert "error" in call("stop", id="stale")
     sockets = [socket.create_connection((host, 37465), timeout=5) for host in hosts]
@@ -264,6 +266,11 @@ try:
     for t in threads:
         t.start()
     try:
+        wait_for(lambda: ok("overview", id=sid)["downloadTotal"] > 0)
+        stats = ok("overview", id=sid)
+        assert stats["uploadTotal"] > 0
+        assert stats["connectionCount"] >= len(sockets) and stats["memory"] >= 0
+        assert "connections" not in stats
         if ui:
             with tempfile.TemporaryDirectory() as tmp:
                 os.chown(tmp, uid, gid)

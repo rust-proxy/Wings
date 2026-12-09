@@ -25,6 +25,7 @@ internal data class TunStatus(
 	val pid: Long? = null,
 	val name: String? = null,
 	val error: String? = null,
+	val supportsOverview: Boolean = false,
 )
 
 internal class TunService(

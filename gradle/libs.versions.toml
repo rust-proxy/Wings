@@ -25,6 +25,8 @@ ktlint-compose = "0.6.10"
 
 [libraries]
 desktop-material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "composeMultiplatform" }
+desktop-resources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "composeMultiplatform" }
+desktop-ui-test = { module = "org.jetbrains.compose.ui:ui-test", version.ref = "composeMultiplatform" }
 firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "firebaseBom" }
 firebase-analytics = { module = "com.google.firebase:firebase-analytics" }
 firebase-crashlytics-ndk = { module = "com.google.firebase:firebase-crashlytics-ndk" }
