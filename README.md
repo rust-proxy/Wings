@@ -10,9 +10,22 @@ Wings 的正式包名为 `rs.wings.android`，调试包名为 `rs.wings.android.
 
 ## 桌面端
 
-在 Windows、macOS 或 Linux 上打开 Wings，选择本地 Clash YAML 文件，点击「启动」。将需要代理的应用指向窗口显示的 HTTP 或 SOCKS 地址。可以在窗口中切换节点和测速，关闭窗口会停止内核。
+打开 Wings，选择本地 Clash YAML 文件，再选择代理模式。
 
-内核以配置文件所在目录为工作目录，按该目录解析相对路径。配置未定义入站、入站提供者或 TUN 时，Wings 使用本机混合代理端口 `127.0.0.1:7890`。控制器由 Wings 管理，每次启动使用独立的回环端口和凭据。
+- **HTTP / SOCKS** 是默认模式。点击「启动」，将需要代理的应用指向窗口中的地址。内核按配置文件所在目录解析相对路径；如果配置没有定义入站、入站提供者或 TUN，默认监听 `127.0.0.1:7890`。关闭窗口会停止此内核。
+- **TUN** 接管 IPv4 和 IPv6 流量。首次点击「启动」时，按系统提示授权为当前桌面账号安装后台服务。状态变为「代理运行中」后，窗口会显示内核 PID。关闭窗口后，正在传输的连接继续工作。重新打开 Wings 会接回当前会话，可以查看代理组、切换节点或测速。「停止」会释放 TUN，移除服务添加的路由及接口 DNS。
+
+| 平台 | TUN 服务运行条件 |
+| --- | --- |
+| Windows | 将 MSI 安装到默认的 `Program Files\Wings`。安装服务时确认 UAC 提示，之后由桌面账号按需启动 `WingsTun`。 |
+| Linux | 需要 systemd、iproute2、可用的 `/dev/net/tun` 和支持 `pkexec` 的桌面授权代理。服务使用路由表 30421 和规则优先级 30419–30421，启动时检查冲突。 |
+| macOS | 安装时按系统提示授权，launchd 管理 `rs.wings.tun`。 |
+
+Windows 仅在配置启用 Clash DNS 时为 TUN 接口设置 DNS 并接管 UDP 53。Linux 和 macOS 保留系统 DNS 设置。
+
+TUN 模式读取最多 2 MiB 的 UTF-8 配置。请使用内联代理、代理组和规则。服务管理 TUN 设备、入站和控制器；遇到不支持的字段会提示字段名。依赖外部提供者、文件证书或自定义动态库的配置可以使用 HTTP / SOCKS 模式。
+
+升级应用后，在 TUN 停止时点击「更新服务」同步后台内核。「卸载服务」会移除该服务及其私有工作目录。
 
 从源码运行需要 JDK 25、Rust 和宿主平台的 C/C++ 编译工具链。在仓库根目录执行以下命令。Windows 使用 `.\gradlew.bat`。
 
@@ -22,6 +35,8 @@ Wings 的正式包名为 `rs.wings.android`，调试包名为 `rs.wings.android.
 | `./gradlew --configure-on-demand :desktop:test` | 使用随应用构建的 clash-rs 运行本地回环测试 |
 | `./gradlew --configure-on-demand :desktop:createDistributable` | 生成自带 JVM 和代理内核的应用目录 |
 | `./gradlew --configure-on-demand :desktop:packageDistributionForCurrentOS` | 在目标系统上构建 Windows MSI、macOS DMG 或 Linux DEB |
+
+桌面 TUN 的流量回归在隔离环境中运行。Linux 在构建应用目录后运行 `sudo python3 desktop/src/test/tun/linux.py /绝对路径/wings-desktop-core`；追加打包的 `Wings/bin/Wings` 路径可以同时验证两次窗口关闭，需要可用的 X11 显示和 Python 的 `python-xlib`。Windows 在一次性虚拟机中安装 MSI 和服务后，以绑定的普通用户运行 `desktop/src/test/tun/windows.ps1`。两个脚本检查双栈 TCP 回显、节点切换以及停止前后的网络状态。
 
 ## Android VPN 快速上手
 

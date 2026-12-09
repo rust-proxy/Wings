@@ -10,13 +10,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,11 +32,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import rs.wings.android.service.VpnSessionState
 import java.awt.Dimension
@@ -42,50 +40,15 @@ import java.awt.Frame
 import java.io.File
 import java.util.prefs.Preferences
 
-private class DesktopSession(
-	private val scope: CoroutineScope,
-) {
-	val state = MutableStateFlow<VpnSessionState>(VpnSessionState.Stopped)
-	var controller by mutableStateOf<DesktopController?>(null)
-		private set
-	var error by mutableStateOf<String?>(null)
-		private set
-	private var job: Job? = null
-
-	fun start(profile: File) {
-		if (job != null) return
-		error = null
-		state.value = VpnSessionState.Starting()
-		job =
-			scope.launch {
-				try {
-					DesktopCore.bundled().run(profile) { api ->
-						controller = api
-						state.value = VpnSessionState.Ready()
-					}
-				} catch (e: CancellationException) {
-					throw e
-				} catch (e: Exception) {
-					error = e.localizedMessage ?: e.toString()
-				} finally {
-					controller = null
-					state.value = VpnSessionState.Stopped
-					job = null
-				}
-			}
-	}
-
-	suspend fun stop() = job?.cancelAndJoin()
-}
-
 fun main() =
 	application {
 		val scope = rememberCoroutineScope()
 		val session = remember { DesktopSession(scope) }
+		LaunchedEffect(session) { session.observe() }
 		Window(
 			onCloseRequest = {
 				scope.launch {
-					session.stop()
+					session.closeWindow()
 					exitApplication()
 				}
 			},
@@ -107,7 +70,10 @@ private fun DesktopApp(
 	val prefs = remember { Preferences.userNodeForPackage(DesktopCore::class.java) }
 	var profile by remember { mutableStateOf(prefs.get("profile", null)?.let(::File)) }
 	val state by session.state.collectAsState()
-	val scope = rememberCoroutineScope()
+	var tun by remember { mutableStateOf(prefs.getBoolean("tun", false)) }
+	LaunchedEffect(session.active?.id) {
+		if (session.active != null) tun = true
+	}
 	Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
 		Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
 			Text(
@@ -121,10 +87,33 @@ private fun DesktopApp(
 			)
 			Button(
 				onClick = {
-					if (state.running) scope.launch { session.stop() } else profile?.let(session::start)
+					if (state.running) session.stop() else profile?.let { session.start(it, tun) }
 				},
-				enabled = state.running || profile != null,
+				enabled = !session.busy && (state.running || profile != null),
 			) { Text(label(if (state.running) "stop" else "start")) }
+		}
+		Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+			for (mode in listOf(false, true)) {
+				FilterChip(
+					selected = mode == tun,
+					enabled = !session.busy && !state.running,
+					onClick = {
+						tun = mode
+						prefs.putBoolean("tun", mode)
+					},
+					label = { Text(label(if (mode) "tun" else "manual")) },
+				)
+			}
+		}
+		if (tun && !state.running) {
+			Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+				TextButton(onClick = { session.manage(true) }, enabled = !session.busy) {
+					Text(label(if (session.installed) "upgradeService" else "installService"))
+				}
+				if (session.installed) {
+					TextButton(onClick = { session.manage(false) }, enabled = !session.busy) { Text(label("removeService")) }
+				}
+			}
 		}
 		Card {
 			Row(
@@ -134,10 +123,10 @@ private fun DesktopApp(
 			) {
 				Column(Modifier.weight(1f)) {
 					Text(label("profile"), style = MaterialTheme.typography.labelMedium)
-					SelectionContainer { Text(profile?.path ?: label("noProfile")) }
+					SelectionContainer { Text(session.active?.name ?: profile?.path ?: label("noProfile")) }
 				}
 				OutlinedButton(
-					enabled = !state.running,
+					enabled = !session.busy && !state.running,
 					onClick = {
 						val dialog = FileDialog(window, label("choose"), FileDialog.LOAD)
 						try {

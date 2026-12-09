@@ -48,23 +48,34 @@ private class ConfigMode(
 	val mode: String,
 )
 
-internal class DesktopController(
-	private val session: SessionInfo,
+internal class DesktopController private constructor(
+	private val session: SessionInfo?,
+	private val service: TunService?,
+	private val id: String?,
+	val endpoints: List<String>,
 ) : ProxyRepository,
 	AutoCloseable {
-	val endpoints get() = session.endpoints
+	constructor(session: SessionInfo) : this(session, null, null, session.endpoints)
+	constructor(service: TunService, status: TunStatus) : this(null, service, checkNotNull(status.id), listOf("TUN  ·  PID ${status.pid}"))
+
 	private val client =
-		HttpClient
-			.newBuilder()
-			.proxy(ProxySelector.of(null))
-			.version(HttpClient.Version.HTTP_1_1)
-			.connectTimeout(Duration.ofSeconds(2))
-			.build()
+		session?.let {
+			HttpClient
+				.newBuilder()
+				.proxy(ProxySelector.of(null))
+				.version(HttpClient.Version.HTTP_1_1)
+				.connectTimeout(Duration.ofSeconds(2))
+				.build()
+		}
 
 	private suspend fun request(
 		path: String,
+		op: String,
+		args: Map<String, String> = emptyMap(),
 		body: String? = null,
 	): String {
+		if (service != null) return service.request(op, args + ("id" to checkNotNull(id))).toString()
+		val session = checkNotNull(session)
 		val builder =
 			HttpRequest
 				.newBuilder(URI.create("http://127.0.0.1:${session.port}$path"))
@@ -73,18 +84,18 @@ internal class DesktopController(
 		if (body != null) {
 			builder.header("Content-Type", "application/json").PUT(HttpRequest.BodyPublishers.ofString(body))
 		}
-		val response = client.sendAsync(builder.build(), HttpResponse.BodyHandlers.ofString()).await()
+		val response = checkNotNull(client).sendAsync(builder.build(), HttpResponse.BodyHandlers.ofString()).await()
 		if (response.statusCode() !in 200..299) throw IOException("${label("controllerStatus")} ${response.statusCode()}")
 		return response.body()
 	}
 
 	suspend fun checkReady() {
-		request("/version")
+		request("/version", "status")
 	}
 
 	override suspend fun getProxies(): List<ProxyInfo> {
-		val mode = json.decodeFromString<ConfigMode>(request("/configs")).mode
-		val proxies = json.decodeFromString<ProxyList>(request("/proxies")).proxies
+		val mode = json.decodeFromString<ConfigMode>(request("/configs", "mode")).mode
+		val proxies = json.decodeFromString<ProxyList>(request("/proxies", "proxies")).proxies
 		val global = proxies["GLOBAL"]
 		val names =
 			when {
@@ -104,14 +115,14 @@ internal class DesktopController(
 	override suspend fun getProxyDelay(name: String): Int =
 		json
 			.decodeFromString<DelayRecord>(
-				request("${proxyPath(name)}/delay?url=http%3A%2F%2Fwww.gstatic.com%2Fgenerate_204&timeout=5000"),
+				request("${proxyPath(name)}/delay?url=http%3A%2F%2Fwww.gstatic.com%2Fgenerate_204&timeout=5000", "delay", mapOf("name" to name)),
 			).delay
 
 	override suspend fun selectProxy(
 		groupName: String,
 		proxyName: String,
 	) {
-		request(proxyPath(groupName), json.encodeToString(mapOf("name" to proxyName)))
+		request(proxyPath(groupName), "select", mapOf("group" to groupName, "name" to proxyName), json.encodeToString(mapOf("name" to proxyName)))
 	}
 
 	private fun proxyPath(name: String): String {
@@ -119,5 +130,7 @@ internal class DesktopController(
 		return "/proxies/" + URLEncoder.encode(name, Charsets.UTF_8).replace("+", "%20")
 	}
 
-	override fun close() = client.shutdownNow()
+	override fun close() {
+		client?.shutdownNow()
+	}
 }

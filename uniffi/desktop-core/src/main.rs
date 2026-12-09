@@ -1,3 +1,13 @@
+#[cfg(target_os = "linux")]
+mod linux_routes;
+#[cfg(unix)]
+#[path = "unix.rs"]
+mod platform;
+#[cfg(windows)]
+#[path = "windows.rs"]
+mod platform;
+mod service;
+mod tunnel;
 use anyhow::{Context, Result};
 use clash_lib::config::{
     config::{BindAddress, Controller},
@@ -11,11 +21,37 @@ use std::{
 };
 use tokio_util::sync::CancellationToken;
 
-// stdout carries only the session handshake. The parent owns stdin: closing
-// its end (including when the UI process dies) terminates this core.
-#[tokio::main]
-async fn main() -> Result<()> {
-    let profile = PathBuf::from(std::env::args_os().nth(1).context("Missing profile path")?);
+fn main() -> Result<()> {
+    let arg = std::env::args_os()
+        .nth(1)
+        .context("Missing profile path or command")?;
+    match arg.to_str() {
+        #[cfg(target_os = "linux")]
+        Some("--recover-routes") => {
+            linux_routes::recover(std::path::Path::new("/var/lib/wings-tun/runtime"))
+        }
+        Some("--request") => tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()?
+            .block_on(service::client()),
+        Some("--tun-worker") => tokio::runtime::Runtime::new()?.block_on(tunnel::worker(
+            std::env::args()
+                .nth(2)
+                .context("Missing internal endpoint")?,
+        )),
+        #[cfg(unix)]
+        Some("--service") => tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()?
+            .block_on(platform::run()),
+        #[cfg(windows)]
+        Some("--service") => platform::run(),
+        _ => tokio::runtime::Runtime::new()?.block_on(manual(PathBuf::from(arg))),
+    }
+}
+
+// A manual HTTP/SOCKS session belongs to the parent UI and ends on stdin EOF.
+async fn manual(profile: PathBuf) -> Result<()> {
     let directory = std::env::current_dir()?;
     SafePaths::install(&directory, false)?;
     let mut config = clash_lib::Config::File(profile.to_string_lossy().into_owned()).try_parse()?;

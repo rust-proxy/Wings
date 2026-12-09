@@ -78,10 +78,12 @@ internal class DesktopCore(
 		}
 
 	companion object {
-		fun bundled(): DesktopCore {
+		fun bundled(): DesktopCore = DesktopCore(bundledFile())
+
+		fun bundledFile(): File {
 			val name = if (System.getProperty("os.name").startsWith("Windows")) "wings-desktop-core.exe" else "wings-desktop-core"
 			val resources = checkNotNull(System.getProperty("compose.application.resources.dir")) { label("missingCore") }
-			return DesktopCore(File(resources, name))
+			return File(resources, name)
 		}
 	}
 }
