@@ -38,9 +38,8 @@ def authorize(device, apk, package, abi):
     else:
         raise RuntimeError("KernelSU Manager did not report a working kernel module")
 
-    # The pinned manager's paged app list may omit its rows from the accessibility
-    # tree. Wings is the only installed third-party client on the fresh 1080x2400 AVD.
-    # Always verify the package on the profile screen before touching a grant.
+    # The pinned manager exposes search results to accessibility even when its
+    # Superuser list is missing from the tree. Select the package by its label.
     while time.monotonic() < deadline:
         tree = screen(shell)
         if find(tree, "App Profile") is not None:
@@ -52,10 +51,15 @@ def authorize(device, apk, package, abi):
             if switches[0].get("checked") != "true":
                 tap(shell, switches[0])
             break
-        row = find(tree, package)
+        row = tree.find(f".//node[@package='{MANAGER}'][@class='android.widget.TextView'][@text='{package}']")
         if row is not None:
             tap(shell, row)
-        else:
-            shell("input", "tap", "386", "640")
+            continue
+        query = tree.find(f".//node[@package='{MANAGER}'][@class='android.widget.EditText']")
+        if query is None:
+            # Open the search bar on the fixed 1080x2400, 420 dpi test display.
+            shell("input", "tap", "400", "465")
+        elif not query.get("text"):
+            shell("input", "text", package)
     else:
         raise RuntimeError("Wings profile did not open")
