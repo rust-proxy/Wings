@@ -44,7 +44,7 @@ class ConnectionsViewModel(
 	suspend fun observe() {
 		try {
 			pollWhileServiceRunning(
-				vpn.coreReadyChanges.onEach { state.value = ConnectionsUiState() },
+				vpn.session.coreReadyChanges.onEach { state.value = ConnectionsUiState() },
 				intervalMillis = 2000,
 				refresh = ::fetchConnections,
 			)

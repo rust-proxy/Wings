@@ -26,7 +26,7 @@
 | 工作流 | 状态所有者 | 可观察行为 |
 | --- | --- | --- |
 | 首页概览 | `HomeViewModel`、`pollWhileServiceRunning` | 服务启动状态驱动开关，内核就绪后才轮询。首次等待 1 秒，以后每 3 秒刷新；同一会话切回时先显示缓存。 |
-| 代理组与测速 | `PanelLoad`、`ProxyDelay`、`PanelViewModel` | 区分停服、等待首载、首载中、已加载、刷新中和失败。失败时保留快照，取消刷新时恢复原状态。首载可重试一次，回到页面保留快照。选择与刷新串行，同一叶子节点的测速去重，取消后恢复前值。 |
+| 代理组与测速 | `ProxyPanel`、`PanelLoad`、`ProxyDelay` | 区分停服、等待首载、首载中、已加载、刷新中和失败。失败时保留快照，取消刷新时恢复原状态。首载可重试一次，回到页面保留快照。选择与刷新串行，同一叶子节点的测速去重，取消后恢复前值。 |
 | 连接列表 | `ConnectionRefresh`、`ConnectionsViewModel` | 空闲、加载、失败显式区分。可见且内核就绪时每 2 秒读取一次，隐藏时清空，取消期间返回的旧结果不能回写。 |
 | 设置、应用选择与菜单 | `SettingsDialog`、`AppFilterMode`、`HomeMenu`、`ProfileCardMenu` | 每处只展示当前菜单或对话框。应用列表的未加载与加载完毕（含空列表）可区分。筛选草稿、开关及手动缩放值可独立编辑。 |
 | KernelSU WebUI | `kernelsu/webui/App.svelte` | 采样区分未挂载、空闲、读取中和有待处理刷新。一次只发一个请求，切页或隐藏使旧响应失效；多次切换合并到最新页面。 |
@@ -36,7 +36,7 @@
 
 ## 回归入口
 
-- `PageStateTest` 和 `ServicePollingTest` 覆盖服务消息、授权回调、页面恢复、停服、刷新失败和取消后的迟到结果。
+- `PageStateTest`、`ProxyPanelTest` 和 `ServicePollingTest` 覆盖服务消息、授权回调、页面恢复、停服、刷新失败和取消后的迟到结果。
 - `SubscriptionUpdateTest` 在 Android 上经本地 HTTP 服务调用原生订阅接口，检查成功替换、失败保留旧文件、同名导入和重试。
 - `ProfileTransferTest` 在具有 IPv4 局域网的 Android 设备上检查连续重开 LocalSend 后的会话所有权与监听端口。
 - 配置持久化、APK 清单选择、设备 ABI 和崩溃栈解析另有对应的 JVM 测试；VPN 数据面及 KernelSU 规则需要设备验证。

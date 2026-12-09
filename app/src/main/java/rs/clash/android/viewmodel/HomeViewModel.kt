@@ -133,7 +133,7 @@ class HomeViewModel(
 	/** The resumed destination owns this collection, including in-flight FFI requests. */
 	suspend fun observe() {
 		pollWhileServiceRunning(
-			vpn.coreReadyChanges,
+			vpn.session.coreReadyChanges,
 			intervalMillis = 3000,
 			initialDelayMillis = { if (state.value.hasLoadedOverview) 0L else 1000L },
 			refresh = ::refreshOverview,

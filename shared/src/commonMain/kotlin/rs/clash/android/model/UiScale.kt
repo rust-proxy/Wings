@@ -3,19 +3,18 @@ package rs.clash.android.model
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
-internal const val UI_SCALE_KEY = "ui_scale_percent"
-internal const val MIN_UI_SCALE = 75
-internal const val MAX_UI_SCALE = 150
-internal const val UI_SCALE_STEP = 5
+const val MIN_UI_SCALE = 75
+const val MAX_UI_SCALE = 150
+const val UI_SCALE_STEP = 5
 
-internal data class UiScale(
+data class UiScale(
 	val recommended: Int,
 	val manual: Int?,
 ) {
 	val percent: Int get() = manual ?: recommended
 }
 
-internal fun recommendedUiScale(
+fun recommendedUiScale(
 	widthPx: Int,
 	heightPx: Int,
 	xdpi: Float,

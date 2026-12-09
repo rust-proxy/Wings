@@ -37,13 +37,17 @@ Clash Android 是基于 clash-rs 的 Android 代理客户端，支持 Android 7.
 
 ## 开发
 
-源码构建需要 JDK 25、Android SDK 和指定版本的 NDK。SDK 与 NDK 版本分别记录在 [Android 构建配置](app/build.gradle.kts) 和 [Gradle 属性](gradle.properties) 中。
+Android 入口 `:app` 负责 Compose 页面、ViewModel 生命周期、VPN 服务和 KernelSU，`:core` 封装 Rust 原生库和 UniFFI 绑定。Android 和 JVM 共用的配置列表读写、代理组选择与测速、VPN 会话状态、页面轮询及界面缩放算法位于 [shared/src/commonMain](shared/src/commonMain/)。两个目标运行同一套[业务回归测试](shared/src/commonTest/)。
+
+构建 Android APK 需要 JDK 25、Android SDK 和指定版本的 NDK。SDK 与 NDK 版本分别记录在 [Android 构建配置](app/build.gradle.kts) 和 [Gradle 属性](gradle.properties) 中。
 
 为 Rust 安装 `aarch64-linux-android`、`armv7-linux-androideabi` 和 `x86_64-linux-android` 三个目标，并准备 `cargo-ndk`、`just` 和 Node.js 22.12+（含 npm）。生成绑定还需要 `sh`。
 
 | 命令 | 用途 |
 | --- | --- |
 | `just generate-bindings` | 每次修改 Rust 后更新 Kotlin 绑定 |
+| `./gradlew --configure-on-demand :shared:jvmTest` | 只用 JDK 25 运行共享业务测试，无需安装 Android SDK 或 Rust 工具链 |
+| `./gradlew :shared:jvmTest :shared:testAndroidHostTest` | 在开发机上运行共享层的 JVM 和 Android 宿主测试 |
 | `just phone` | 构建仅含 `arm64-v8a` 的 Debug APK |
 | `just build` | 构建三架构 Debug APK（Windows 可用 `.\gradlew.bat :app:assembleDebug`） |
 | `just module` | 生成三架构模块包 `build/kernelsu/clash-android-tproxy.zip` |

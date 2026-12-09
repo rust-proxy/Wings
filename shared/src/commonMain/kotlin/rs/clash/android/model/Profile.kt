@@ -2,9 +2,9 @@ package rs.clash.android.model
 
 import kotlinx.serialization.Required
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import java.util.UUID
+import kotlin.time.Clock
+import kotlin.uuid.Uuid
 
 enum class ProfileType {
 	LOCAL,
@@ -13,10 +13,10 @@ enum class ProfileType {
 
 @Serializable
 data class Profile(
-	@Required val id: String = UUID.randomUUID().toString(),
+	@Required val id: String = Uuid.random().toString(),
 	val name: String,
 	val filePath: String,
-	@Required val createdAt: Long = System.currentTimeMillis(),
+	@Required val createdAt: Long = Clock.System.now().toEpochMilliseconds(),
 	@Required val isActive: Boolean = false,
 	@Required val fileSize: Long = 0,
 	val type: ProfileType = ProfileType.LOCAL,
@@ -27,7 +27,7 @@ data class Profile(
 	val proxyUrl: String? = null,
 )
 
-internal object ProfileListJson {
+object ProfileListJson {
 	private val json =
 		Json {
 			ignoreUnknownKeys = true

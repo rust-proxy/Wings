@@ -402,14 +402,15 @@ class ProfileViewModel(
 		userAgent: String? = null,
 		proxyUrl: String? = null,
 	) {
-		if (profile.type != ProfileType.REMOTE || profile.url == null) {
+		val url = profile.url
+		if (profile.type != ProfileType.REMOTE || url == null) {
 			SnackbarController.showMessage(context.getString(R.string.profile_update_remote_only))
 			return
 		}
 		launchDownload(profile.id, R.string.profile_remote_update_failed) { progress ->
 			val result =
 				updateSubscription(
-					profile.url,
+					url,
 					profile.filePath,
 					userAgent ?: profile.userAgent,
 					proxyUrl ?: profile.proxyUrl ?: vpnSession.value.localProxyUrl,

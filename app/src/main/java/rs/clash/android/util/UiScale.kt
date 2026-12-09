@@ -8,8 +8,9 @@ import android.view.Display
 import android.view.WindowManager
 import rs.clash.android.model.MAX_UI_SCALE
 import rs.clash.android.model.MIN_UI_SCALE
-import rs.clash.android.model.UI_SCALE_KEY
 import rs.clash.android.model.recommendedUiScale
+
+internal const val UI_SCALE_KEY = "ui_scale_percent"
 
 internal fun SharedPreferences.manualUiScale(): Int? = getInt(UI_SCALE_KEY, 0).takeIf { it in MIN_UI_SCALE..MAX_UI_SCALE }
 

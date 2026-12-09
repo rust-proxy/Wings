@@ -19,6 +19,25 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import rs.clash.android.diagnostics.ProxyDiagnostics
 
+internal val VpnSessionState.wireCode: Int
+	get() =
+		when (this) {
+			VpnSessionState.Stopped -> 0
+			is VpnSessionState.Starting -> 1
+			is VpnSessionState.Ready -> 2
+		}
+
+internal fun vpnSessionStateFromWire(
+	code: Int,
+	port: Int,
+): VpnSessionState? =
+	when (code) {
+		0 -> VpnSessionState.Stopped
+		1 -> VpnSessionState.Starting(port.takeIf { it > 0 })
+		2 -> VpnSessionState.Ready(port.takeIf { it > 0 })
+		else -> null
+	}
+
 /** A UI-process mirror of the started VPN service. Observing never starts or keeps it alive. */
 internal class ProxySession(
 	private val context: Context,
@@ -124,7 +143,7 @@ internal class ProxySession(
 			val handler =
 				Handler(Looper.getMainLooper()) { message ->
 					if (binding === connected && message.what == STATE) {
-						VpnSessionState.fromWire(message.arg1, message.arg2)?.let { snapshot.value = it }
+						vpnSessionStateFromWire(message.arg1, message.arg2)?.let { snapshot.value = it }
 					}
 					true
 				}

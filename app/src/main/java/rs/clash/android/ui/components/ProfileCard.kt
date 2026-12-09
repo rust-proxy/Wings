@@ -227,9 +227,10 @@ fun ProfileCard(
 					style = MaterialTheme.typography.bodySmall,
 					color = MaterialTheme.colorScheme.onSurfaceVariant,
 				)
-				if (profile.type == rs.clash.android.model.ProfileType.REMOTE && profile.lastUpdated != null) {
+				val lastUpdated = profile.lastUpdated
+				if (profile.type == rs.clash.android.model.ProfileType.REMOTE && lastUpdated != null) {
 					Text(
-						text = "${stringResource(R.string.profile_update_config)}: ${dateFormat.format(Date(profile.lastUpdated))}",
+						text = "${stringResource(R.string.profile_update_config)}: ${dateFormat.format(Date(lastUpdated))}",
 						style = MaterialTheme.typography.bodySmall,
 						color = MaterialTheme.colorScheme.primary,
 					)

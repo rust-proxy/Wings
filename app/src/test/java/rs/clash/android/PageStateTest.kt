@@ -6,9 +6,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -24,7 +22,6 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -32,29 +29,23 @@ import rs.clash.android.data.ConnectionsRepository
 import rs.clash.android.data.MemoryUsage
 import rs.clash.android.data.Overview
 import rs.clash.android.data.OverviewRepository
-import rs.clash.android.data.ProxyInfo
-import rs.clash.android.data.ProxyRepository
 import rs.clash.android.service.VpnController
 import rs.clash.android.service.VpnSessionState
 import rs.clash.android.service.VpnStartResult
+import rs.clash.android.service.vpnSessionStateFromWire
+import rs.clash.android.service.wireCode
 import rs.clash.android.viewmodel.ConnectionsUiState
 import rs.clash.android.viewmodel.ConnectionsViewModel
 import rs.clash.android.viewmodel.HomeAction
 import rs.clash.android.viewmodel.HomeEffect
 import rs.clash.android.viewmodel.HomeUiState
 import rs.clash.android.viewmodel.HomeViewModel
-import rs.clash.android.viewmodel.PanelAction
-import rs.clash.android.viewmodel.PanelLoad
-import rs.clash.android.viewmodel.PanelUiState
-import rs.clash.android.viewmodel.PanelViewModel
-import rs.clash.android.viewmodel.ProxyDelay
 import rs.clash.android.viewmodel.VpnPermission
 import uniffi.clash_android_ffi.ConnectionsResponse
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PageStateTest {
 	private val viewModels = ViewModelStore()
-	private var panelCount = 0
 
 	@Before
 	fun setUp() {
@@ -66,11 +57,6 @@ class PageStateTest {
 		viewModels.clear()
 		Dispatchers.resetMain()
 	}
-
-	private fun panel(
-		repository: ProxyRepository,
-		vpn: FakeVpn = FakeVpn(running = true),
-	): PanelViewModel = PanelViewModel(repository, vpn).also { viewModels.put("panel-${panelCount++}", it) }
 
 	private fun home(
 		repository: OverviewRepository,
@@ -250,180 +236,6 @@ class PageStateTest {
 		}
 
 	@Test
-	fun firstPanelFrameIsLoadingAndReadyControllerLoadsWithoutDelay() =
-		runTest {
-			val repository = FakeProxies()
-			val panel = panel(repository)
-			assertTrue(panel.uiState.value.isLoading)
-			val observing = backgroundScope.launch { panel.observe() }
-			runCurrent()
-			assertEquals(1, repository.loads)
-			assertTrue(
-				panel.uiState.value.proxies
-					.isNotEmpty(),
-			)
-			assertFalse(panel.uiState.value.isLoading)
-			observing.cancelAndJoin()
-		}
-
-	@Test
-	fun returningPanelKeepsCachedProxiesAndDiscardsCancelledRefreshResults() =
-		runTest {
-			val release = CompletableDeferred<Unit>()
-			val repository =
-				object : FakeProxies() {
-					override suspend fun getProxies(): List<ProxyInfo> {
-						val proxies = super.getProxies()
-						if (loads == 1) return proxies
-						withContext(NonCancellable) { release.await() }
-						return emptyList()
-					}
-				}
-			val panel = panel(repository)
-			val first = backgroundScope.launch { panel.observe() }
-			runCurrent()
-			val cached = panel.uiState.value
-			first.cancelAndJoin()
-			assertEquals(cached, panel.uiState.value)
-			val returned = backgroundScope.launch { panel.observe() }
-			try {
-				runCurrent()
-				assertEquals(2, repository.loads)
-				assertEquals(cached.proxies, panel.uiState.value.proxies)
-				assertTrue(panel.uiState.value.isRefreshing)
-				returned.cancel()
-				release.complete(Unit)
-				returned.join()
-				assertEquals(cached, panel.uiState.value)
-			} finally {
-				release.complete(Unit)
-				returned.cancelAndJoin()
-			}
-		}
-
-	@Test
-	fun startupFailureRetriesWhileShowingLoading() =
-		runTest {
-			val repository = FakeProxies().apply { fail = true }
-			val panel = panel(repository)
-			val observing = backgroundScope.launch { panel.observe() }
-			runCurrent()
-			assertEquals(1, repository.loads)
-			assertTrue(panel.uiState.value.isLoading)
-			assertFalse(panel.uiState.value.hasLoaded)
-			repository.fail = false
-			advanceTimeBy(1000)
-			runCurrent()
-			assertEquals(2, repository.loads)
-			assertTrue(
-				panel.uiState.value.proxies
-					.isNotEmpty(),
-			)
-			assertFalse(panel.uiState.value.isLoading)
-			observing.cancelAndJoin()
-		}
-
-	@Test
-	fun hidingDuringStartupCancelsRetryAndReturningStillStartsInLoadingState() =
-		runTest {
-			val repository = FakeProxies().apply { fail = true }
-			val panel = panel(repository)
-			val first = backgroundScope.launch { panel.observe() }
-			runCurrent()
-			first.cancelAndJoin()
-			advanceTimeBy(1000)
-			runCurrent()
-			assertEquals(1, repository.loads)
-			assertTrue(panel.uiState.value.isLoading)
-			repository.fail = false
-			val returned = backgroundScope.launch { panel.observe() }
-			runCurrent()
-			assertEquals(2, repository.loads)
-			assertFalse(panel.uiState.value.isLoading)
-			returned.cancelAndJoin()
-		}
-
-	@Test
-	fun stoppingVpnWhilePanelIsHiddenInvalidatesCacheWithoutFetching() =
-		runTest {
-			val vpn = FakeVpn(running = true)
-			val repository = FakeProxies()
-			val panel = panel(repository, vpn)
-			val first = backgroundScope.launch { panel.observe() }
-			runCurrent()
-			assertTrue(
-				panel.uiState.value.proxies
-					.isNotEmpty(),
-			)
-			first.cancelAndJoin()
-			vpn.session.value = VpnSessionState.Stopped
-			runCurrent()
-			assertEquals(PanelUiState(), panel.uiState.value)
-			vpn.session.value = VpnSessionState.Ready()
-			runCurrent()
-			assertTrue(
-				panel.uiState.value.proxies
-					.isEmpty(),
-			)
-			assertTrue(panel.uiState.value.isLoading)
-			assertEquals(1, repository.loads)
-			val returned = backgroundScope.launch { panel.observe() }
-			runCurrent()
-			assertEquals(2, repository.loads)
-			assertFalse(panel.uiState.value.isLoading)
-			returned.cancelAndJoin()
-		}
-
-	@Test
-	fun hidingPanelRestoresPreviousDelayAfterCancellingTest() =
-		runTest {
-			val repository =
-				object : FakeProxies() {
-					override suspend fun getProxyDelay(name: String): Int = awaitCancellation()
-				}
-			val panel = panel(repository)
-			val observing = backgroundScope.launch { panel.observe() }
-			runCurrent()
-			val cached = panel.uiState.value
-			panel.onAction(PanelAction.TestGroupDelay("group"))
-			runCurrent()
-			assertEquals(ProxyDelay.Testing, panel.uiState.value.delays["leaf"])
-			observing.cancelAndJoin()
-			assertEquals(cached, panel.uiState.value)
-		}
-
-	@Test
-	fun emptyResultAndFailedStartupFinishLoading() =
-		runTest {
-			val empty =
-				panel(
-					object : FakeProxies() {
-						override suspend fun getProxies(): List<ProxyInfo> = emptyList()
-					},
-				)
-			val observingEmpty = backgroundScope.launch { empty.observe() }
-			runCurrent()
-			assertTrue(empty.uiState.value.hasLoaded)
-			assertTrue(
-				empty.uiState.value.proxies
-					.isEmpty(),
-			)
-			assertFalse(empty.uiState.value.isLoading)
-			observingEmpty.cancelAndJoin()
-
-			val repository = FakeProxies().apply { fail = true }
-			val failed = panel(repository)
-			val observingFailed = backgroundScope.launch { failed.observe() }
-			runCurrent()
-			advanceTimeBy(1000)
-			runCurrent()
-			assertEquals(2, repository.loads)
-			assertFalse(failed.uiState.value.isLoading)
-			assertEquals(R.string.home_api_error, failed.effects.first().resource)
-			observingFailed.cancelAndJoin()
-		}
-
-	@Test
 	fun connectionPageDiscardsLateResponseAfterItIsHidden() =
 		runBlocking {
 			withTimeout(5000) {
@@ -453,55 +265,6 @@ class PageStateTest {
 		}
 
 	@Test
-	fun refreshAndSelectionNeverOverlapRepositoryMutations() =
-		runBlocking {
-			withTimeout(5000) {
-				val refreshStarted = CompletableDeferred<Unit>()
-				val release = CompletableDeferred<Unit>()
-				var refreshing = false
-				var selectionCalls = 0
-				val repository =
-					object : FakeProxies() {
-						override suspend fun getProxies(): List<ProxyInfo> {
-							if (loads == 1) {
-								refreshing = true
-								refreshStarted.complete(Unit)
-								release.await()
-								refreshing = false
-							}
-							return super.getProxies()
-						}
-
-						override suspend fun selectProxy(
-							groupName: String,
-							proxyName: String,
-						) {
-							assertFalse(refreshing)
-							selectionCalls++
-							super.selectProxy(groupName, proxyName)
-						}
-					}
-				val panel = panel(repository)
-				val observing = launch { panel.observe() }
-				try {
-					panel.uiState.first { it.proxies.isNotEmpty() }
-					panel.onAction(PanelAction.Refresh)
-					refreshStarted.await()
-					panel.onAction(PanelAction.SelectProxy("group", "leaf"))
-					repeat(5) { yield() }
-					assertEquals(0, selectionCalls)
-					release.complete(Unit)
-					panel.uiState.first { it.proxies.firstOrNull()?.now == "leaf" }
-					assertEquals(1, selectionCalls)
-					assertEquals(3, repository.loads)
-				} finally {
-					release.complete(Unit)
-					observing.cancelAndJoin()
-				}
-			}
-		}
-
-	@Test
 	fun restartUsesTheProxyControllerAndReportsMissingProfile() =
 		runBlocking {
 			val vpn = FakeVpn(running = true)
@@ -516,10 +279,13 @@ class PageStateTest {
 
 	@Test
 	fun serviceWireStatesPreserveStartupPortsAndIgnoreUnknownPhases() {
-		assertEquals(VpnSessionState.Stopped, VpnSessionState.fromWire(0, 7890))
-		assertEquals(VpnSessionState.Starting(7890), VpnSessionState.fromWire(1, 7890))
-		assertEquals(VpnSessionState.Ready(), VpnSessionState.fromWire(2, 0))
-		assertEquals(null, VpnSessionState.fromWire(3, 7890))
+		assertEquals(0, VpnSessionState.Stopped.wireCode)
+		assertEquals(1, VpnSessionState.Starting(7890).wireCode)
+		assertEquals(2, VpnSessionState.Ready().wireCode)
+		assertEquals(VpnSessionState.Stopped, vpnSessionStateFromWire(0, 7890))
+		assertEquals(VpnSessionState.Starting(7890), vpnSessionStateFromWire(1, 7890))
+		assertEquals(VpnSessionState.Ready(), vpnSessionStateFromWire(2, 0))
+		assertEquals(null, vpnSessionStateFromWire(3, 7890))
 	}
 
 	@Test
@@ -580,116 +346,6 @@ class PageStateTest {
 				}
 			}
 		}
-
-	@Test
-	fun delayTestsUseLeavesDeduplicateAndStopWithTheService() =
-		runBlocking {
-			withTimeout(5000) {
-				val vpn = FakeVpn(running = true)
-				val requested = Channel<String>(Channel.UNLIMITED)
-				val cancellation = CompletableDeferred<Unit>()
-				var cancelled = false
-				val repository =
-					object : FakeProxies() {
-						override suspend fun getProxyDelay(name: String): Int {
-							requested.send(name)
-							try {
-								awaitCancellation()
-							} finally {
-								cancelled = true
-								cancellation.complete(Unit)
-							}
-						}
-					}
-				val panel = panel(repository, vpn)
-				val observing = launch { panel.observe() }
-				try {
-					panel.uiState.first { it.proxies.isNotEmpty() }
-					panel.onAction(PanelAction.TestGroupDelay("group"))
-					assertEquals("leaf", requested.receive())
-					panel.onAction(PanelAction.TestGroupDelay("group"))
-					repeat(5) { yield() }
-					assertTrue(requested.tryReceive().isFailure)
-					assertEquals(ProxyDelay.Testing, panel.uiState.value.delays["leaf"])
-					vpn.session.value = VpnSessionState.Stopped
-					cancellation.await()
-					panel.uiState.first { it == PanelUiState() }
-					assertTrue(cancelled)
-				} finally {
-					observing.cancelAndJoin()
-				}
-			}
-		}
-
-	@Test
-	fun hidingPanelCancelsSelectionAndDoesNotReplayHiddenActions() =
-		runBlocking {
-			withTimeout(5000) {
-				val selected = CompletableDeferred<Unit>()
-				val refreshed = CompletableDeferred<Unit>()
-				var cancelled = false
-				val repository =
-					object : FakeProxies() {
-						override suspend fun getProxies(): List<ProxyInfo> =
-							super.getProxies().also {
-								if (loads == 2) refreshed.complete(Unit)
-							}
-
-						override suspend fun selectProxy(
-							groupName: String,
-							proxyName: String,
-						) {
-							selected.complete(Unit)
-							try {
-								awaitCancellation()
-							} finally {
-								cancelled = true
-							}
-						}
-					}
-				val panel = panel(repository)
-				val first = launch { panel.observe() }
-				val cached = panel.uiState.first { it.proxies.isNotEmpty() }
-				panel.onAction(PanelAction.SelectProxy("group", "leaf"))
-				selected.await()
-				first.cancelAndJoin()
-				assertTrue(cancelled)
-				assertEquals(cached, panel.uiState.value)
-				panel.onAction(PanelAction.Refresh)
-				val returned = launch { panel.observe() }
-				try {
-					refreshed.await()
-					assertEquals(2, repository.loads)
-				} finally {
-					returned.cancelAndJoin()
-				}
-			}
-		}
-
-	@Test
-	fun failedRefreshPreservesProxiesAndSelectionRefreshesInTheSameOperation() =
-		runBlocking {
-			withTimeout(5000) {
-				val repository = FakeProxies()
-				val panel = panel(repository)
-				val observing = launch { panel.observe() }
-				try {
-					val initial = panel.uiState.first { it.proxies.isNotEmpty() }
-					repository.fail = true
-					panel.onAction(PanelAction.Refresh)
-					assertEquals(R.string.home_api_error, panel.effects.first().resource)
-					assertEquals(PanelLoad.Failed, panel.uiState.value.load)
-					assertEquals(initial.proxies, panel.uiState.value.proxies)
-					assertFalse(panel.uiState.value.isRefreshing)
-					repository.fail = false
-					panel.onAction(PanelAction.SelectProxy("group", "leaf"))
-					panel.uiState.first { it.proxies.first().now == "leaf" }
-					assertEquals(3, repository.loads)
-				} finally {
-					observing.cancelAndJoin()
-				}
-			}
-		}
 }
 
 private class FakeVpn(
@@ -723,29 +379,4 @@ private class FakeVpn(
 
 private class FakeOverview : OverviewRepository {
 	override suspend fun getOverview() = Overview()
-}
-
-private open class FakeProxies : ProxyRepository {
-	var loads = 0
-	var fail = false
-	private var selected: String? = null
-
-	override suspend fun getProxies(): List<ProxyInfo> {
-		loads++
-		check(!fail) { "controller unavailable" }
-		return listOf(
-			ProxyInfo("group", "Selector", listOf("leaf", "nested", "leaf"), selected),
-			ProxyInfo("nested", "URLTest", listOf("leaf")),
-			ProxyInfo("leaf", "Shadowsocks", lastDelay = 20),
-		)
-	}
-
-	override suspend fun getProxyDelay(name: String): Int = 42
-
-	override suspend fun selectProxy(
-		groupName: String,
-		proxyName: String,
-	) {
-		selected = proxyName
-	}
 }

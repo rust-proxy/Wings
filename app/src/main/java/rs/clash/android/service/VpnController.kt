@@ -9,12 +9,9 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import org.json.JSONArray
 import org.json.JSONObject
@@ -27,38 +24,6 @@ sealed interface VpnStartResult {
 	data class PermissionRequired(
 		val intent: Intent,
 	) : VpnStartResult
-}
-
-sealed class VpnSessionState(
-	internal val wireCode: Int,
-	open val mixedPort: Int? = null,
-) {
-	data object Stopped : VpnSessionState(0)
-
-	data class Starting(
-		override val mixedPort: Int? = null,
-	) : VpnSessionState(1)
-
-	data class Ready(
-		override val mixedPort: Int? = null,
-	) : VpnSessionState(2)
-
-	val running: Boolean get() = this !== Stopped
-	val coreReady: Boolean get() = this is Ready
-	val localProxyUrl: String? get() = mixedPort?.let { "http://127.0.0.1:$it" }
-
-	internal companion object {
-		fun fromWire(
-			code: Int,
-			port: Int,
-		): VpnSessionState? =
-			when (code) {
-				0 -> Stopped
-				1 -> Starting(port.takeIf { it > 0 })
-				2 -> Ready(port.takeIf { it > 0 })
-				else -> null
-			}
-	}
 }
 
 interface VpnController {
@@ -74,10 +39,6 @@ interface VpnController {
 
 	fun stop()
 }
-
-/** Port announcements during startup should not restart page requests. */
-internal val VpnController.coreReadyChanges: Flow<Boolean>
-	get() = session.map { it.coreReady }.distinctUntilChanged()
 
 /** Routes operations to the native KernelSU session or the Android VPN service. */
 internal class AndroidVpnController(

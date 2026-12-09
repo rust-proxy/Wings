@@ -8,19 +8,19 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Test
 import rs.clash.android.viewmodel.pollWhileServiceRunning
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 
 class ServicePollingTest {
 	@Test
 	fun stoppingAndRestartingWaitsForThePreviousRequestToFinish() =
-		runBlocking {
+		runTest {
 			withTimeout(5000) {
 				val running = MutableStateFlow(false)
 				val started = Channel<Int>(Channel.UNLIMITED)
@@ -66,7 +66,7 @@ class ServicePollingTest {
 
 	@Test
 	fun hidingThePageCancelsPollingAndReturningStartsOneFreshRequest() =
-		runBlocking {
+		runTest {
 			withTimeout(5000) {
 				val running = MutableStateFlow(true)
 				val started = Channel<Unit>(Channel.UNLIMITED)

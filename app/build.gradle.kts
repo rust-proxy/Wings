@@ -270,6 +270,7 @@ dependencies {
 	implementation(libs.protobuf.lite)
 	implementation(libs.kotlinx.serialization.json)
 	implementation(project(":core"))
+	implementation(project(":shared"))
 	// Kotlin half of `rustls-platform-verifier`; the version is pinned to the
 	// `rustls-platform-verifier-android` crate by the resolution strategy above.
 	implementation(libs.rustls.platform.verifier)

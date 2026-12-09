@@ -1,0 +1,34 @@
+plugins {
+	alias(libs.plugins.kotlin.multiplatform)
+	alias(libs.plugins.android.kmp.library)
+	alias(libs.plugins.kotlin.serialization)
+	alias(libs.plugins.ktlint)
+}
+
+kotlin {
+	jvmToolchain(25)
+	jvm()
+	android {
+		namespace = "rs.clash.shared"
+		compileSdk {
+			version =
+				release(providers.gradleProperty("clashCompileSdk").get().toInt()) {
+					minorApiLevel = providers.gradleProperty("clashCompileSdkMinor").get().toInt()
+				}
+		}
+		minSdk = providers.gradleProperty("clashMinSdk").get().toInt()
+		withHostTest {}
+	}
+
+	sourceSets {
+		commonMain.dependencies {
+			api(libs.kotlinx.coroutines.core)
+			api(libs.kotlinx.serialization.core)
+			implementation(libs.kotlinx.serialization.json)
+		}
+		commonTest.dependencies {
+			implementation(kotlin("test"))
+			implementation(libs.kotlinx.coroutines.test)
+		}
+	}
+}

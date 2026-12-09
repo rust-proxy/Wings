@@ -1,8 +1,8 @@
 package rs.clash.android
 
-import org.junit.Assert.assertEquals
-import org.junit.Test
 import rs.clash.android.model.recommendedUiScale
+import kotlin.test.Test
+import kotlin.test.assertEquals
 
 class UiScaleTest {
 	@Test

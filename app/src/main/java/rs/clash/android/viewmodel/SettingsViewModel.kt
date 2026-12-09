@@ -11,9 +11,9 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.launch
 import rs.clash.android.data.AppData
-import rs.clash.android.model.UI_SCALE_KEY
 import rs.clash.android.service.NativeTproxy
 import rs.clash.android.ui.snackbar.SnackbarController
+import rs.clash.android.util.UI_SCALE_KEY
 import rs.clash.android.util.manualUiScale
 
 enum class DarkModePreference {

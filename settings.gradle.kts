@@ -18,4 +18,5 @@ plugins {
 rootProject.name = "clash-android"
 include(":app")
 include(":core")
+include(":shared")
 include(":traffic-test")
