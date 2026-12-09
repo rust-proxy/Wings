@@ -73,6 +73,10 @@ TUN 模式读取最多 2 MiB 的 UTF-8 配置。请使用内联代理、代理�
 
 Android 入口 `:app` 负责 Compose 页面、ViewModel 生命周期、VPN 服务和 KernelSU，`:core` 封装 Rust 原生库和 UniFFI 绑定。Android 和 JVM 共用的配置列表读写、代理组选择与测速、VPN 会话状态、页面轮询及界面缩放算法位于 [shared/src/commonMain](shared/src/commonMain/)。两个目标运行同一套[业务回归测试](shared/src/commonTest/)。
 
+[共享 Rust 控制器](uniffi/wings-controller/) 实现 Clash 控制请求。Android 的 `just generate-bindings` 从 `libclash_android_ffi.so` 生成 `clash_android_ffi` 和 `wings_controller` 两个 Kotlin 命名空间。桌面 Gradle 构建会生成宿主 JVM 的绑定，并将对应的原生库和代理内核一起打包。
+
+在 macOS 上安装 Xcode，运行 `rustup target add aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios`，然后在仓库根目录执行 `just ios-controller`。它生成包含设备和模拟器静态库的本地 Swift 包 `build/ios/WingsController`。在 Xcode 中把该包的 `WingsController` 产品添加到 iOS 15+ 的 Packet Tunnel 扩展目标，即可 `import WingsController`，使用 `ClashController(socketPath:)` 连接扩展可访问的 Clash Unix socket。
+
 构建 Android APK 需要 JDK 25、Android SDK 和指定版本的 NDK。SDK 与 NDK 版本分别记录在 [Android 构建配置](app/build.gradle.kts) 和 [Gradle 属性](gradle.properties) 中。
 
 为 Rust 安装 `aarch64-linux-android`、`armv7-linux-androideabi` 和 `x86_64-linux-android` 三个目标，并准备 `cargo-ndk`、`just` 和 Node.js 22.12+（含 npm）。生成绑定还需要 `sh`。

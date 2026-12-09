@@ -14,6 +14,7 @@ use tokio::{
     time::timeout,
 };
 use tokio_util::sync::CancellationToken;
+use wings_controller::{HttpController, Operation, OverviewSnapshot};
 
 pub const LIMIT: usize = 8 * 1024 * 1024;
 
@@ -88,7 +89,7 @@ struct Session {
     child: Child,
     id: String,
     name: String,
-    client: reqwest::Client,
+    client: HttpController,
 }
 
 impl Session {
@@ -103,7 +104,7 @@ impl Session {
         );
         let id = uuid::Uuid::new_v4().to_string();
         let endpoint = tunnel::endpoint(work, &id);
-        let client = tunnel::api(&endpoint)?;
+        let client = HttpController::worker(endpoint.clone());
         let mut cmd = Command::new(std::env::current_exe()?);
         cmd.arg("--tun-worker")
             .arg(endpoint)
@@ -177,53 +178,36 @@ impl Session {
             _ => bail!("Invalid proxy operation"),
         };
         ensure!(id == &self.id, "Stale TUN session");
-        let mut url = url::Url::parse("http://localhost/proxies")?;
         if let Some(name) = name {
             ensure!(
                 !name.is_empty() && name != "." && name != ".." && name.len() <= 1024,
                 "Invalid proxy name"
             );
-            url.path_segments_mut().unwrap().push(name);
         }
-        let request = match &op {
-            Request::Select { name, .. } => self.client.put(url).json(&json!({"name":name})),
-            Request::Mode { .. } => self.client.get("http://localhost/configs"),
-            Request::Overview { .. } => self.client.get("http://localhost/connections"),
-            Request::Delay { .. } => {
-                url.path_segments_mut().unwrap().push("delay");
-                url.query_pairs_mut()
-                    .append_pair("timeout", "5000")
-                    .append_pair("url", "http://www.gstatic.com/generate_204");
-                self.client.get(url)
-            }
-            _ => self.client.get(url),
+        let operation = match &op {
+            Request::Select { group, name, .. } => Operation::Select { group, name },
+            Request::Mode { .. } => Operation::Mode,
+            Request::Overview { .. } => Operation::Overview,
+            Request::Delay { name, .. } => Operation::default_delay(name),
+            Request::Proxies { .. } => Operation::Proxies,
+            _ => bail!("Invalid proxy operation"),
         };
-        let response = request.send().await?.error_for_status()?;
-        if matches!(op, Request::Select { .. }) {
-            return Ok(Value::Null);
-        }
-        if matches!(op, Request::Overview { .. }) {
-            #[derive(Deserialize)]
-            #[serde(rename_all = "camelCase")]
-            struct Snapshot {
-                connections: Vec<serde::de::IgnoredAny>,
-                memory: u64,
-                download_total: u64,
-                upload_total: u64,
+        let bytes = self
+            .client
+            .execute(operation)
+            .await
+            .map_err(|e| anyhow::anyhow!("{e:#}"))?;
+        match op {
+            Request::Select { .. } => Ok(Value::Null),
+            Request::Overview { .. } => Ok(serde_json::to_value(serde_json::from_slice::<
+                OverviewSnapshot,
+            >(&bytes)?)?),
+            Request::Mode { .. } => {
+                let config: Value = serde_json::from_slice(&bytes)?;
+                Ok(json!({"mode":config["mode"]}))
             }
-            let snapshot: Snapshot = response.json().await?;
-            return Ok(json!({
-                "connectionCount": snapshot.connections.len(),
-                "memory": snapshot.memory,
-                "downloadTotal": snapshot.download_total,
-                "uploadTotal": snapshot.upload_total,
-            }));
+            _ => Ok(serde_json::from_slice(&bytes)?),
         }
-        let value: Value = response.json().await?;
-        if matches!(op, Request::Mode { .. }) {
-            return Ok(json!({"mode":value["mode"]}));
-        }
-        Ok(value)
     }
 }
 

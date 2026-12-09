@@ -52,7 +52,7 @@ import rs.wings.android.R
 import rs.wings.android.formatSize
 import rs.wings.android.ui.components.ConnectionItem
 import rs.wings.android.viewmodel.ConnectionsViewModel
-import uniffi.clash_android_ffi.Connection
+import uniffi.wings_controller.Connection
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Destination<RootGraph>

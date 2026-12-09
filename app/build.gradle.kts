@@ -170,6 +170,7 @@ configurations.configureEach {
 }
 
 android {
+	sourceSets.getByName("main").kotlin.srcDir(rootProject.file("shared/src/controller/kotlin"))
 	ndkVersion = providers.gradleProperty("clashNdkVersion").get()
 	buildToolsVersion = rootProject.extra["buildToolsVersion"] as String
 	val keystore = env("KEYSTORE_FILE")

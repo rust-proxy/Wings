@@ -41,7 +41,7 @@ import rs.wings.android.viewmodel.HomeEffect
 import rs.wings.android.viewmodel.HomeUiState
 import rs.wings.android.viewmodel.HomeViewModel
 import rs.wings.android.viewmodel.VpnPermission
-import uniffi.clash_android_ffi.ConnectionsResponse
+import uniffi.wings_controller.ConnectionsResponse
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PageStateTest {

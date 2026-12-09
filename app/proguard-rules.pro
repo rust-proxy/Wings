@@ -1,5 +1,6 @@
 -keep class rs.wings.android.** { *; }
 -keep class uniffi.clash_android_ffi.** { *; }
+-keep class uniffi.wings_controller.** { *; }
 
 # JNA specific rules
 -dontwarn java.awt.*

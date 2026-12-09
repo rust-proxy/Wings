@@ -5,8 +5,11 @@ on:
     branches: [main]
     paths: &desktop-paths
       - 'desktop/**'
+      - 'ios/**'
       - 'shared/**'
       - 'uniffi/desktop-core/**'
+      - 'uniffi/wings-controller/**'
+      - 'uniffi/uniffi-bindgen/**'
       - 'uniffi/Cargo.*'
       - 'gradle/**'
       - 'gradle.properties'
@@ -47,6 +50,11 @@ jobs:
       - name: Build and test the desktop distribution
         shell: bash
         run: ./gradlew --configure-on-demand :desktop:test :desktop:packageDistributionForCurrentOS
+      - name: Build and link the iOS controller package
+        if: runner.os == 'macOS'
+        run: |
+          rustup target add aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios
+          sh ios/build-controller.sh
       - uses: actions/upload-artifact@v7
         with:
           name: Wings-${{ runner.os }}-${{ runner.arch }}

@@ -1,25 +1,42 @@
-use std::time::Duration;
-use std::{collections::HashMap, sync::Arc};
+mod http;
+
+use std::{collections::HashMap, sync::Arc, time::Duration};
 
 use bytes::Bytes;
 use eyre::Context;
-#[cfg(unix)]
-use once_cell::sync::OnceCell;
-use reqwest::Method;
 use serde::{Deserialize, Serialize};
-use urlencoding::encode;
 
-use crate::EyreError;
+pub use http::{HttpController, Operation};
+
+uniffi::setup_scaffolding!();
 
 const STATS_REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
+const DELAY_URL: &str = "http://www.gstatic.com/generate_204";
+const DELAY_TIMEOUT: i32 = 5000;
 
-fn proxy_path(name: &str) -> Result<String, EyreError> {
-    if matches!(name, "." | "..") {
-        eyre::bail!(
-            "Cannot address proxy or group named '{name}': reqwest normalizes dot path segments"
-        );
+#[derive(Debug, thiserror::Error, uniffi::Error)]
+pub enum ControllerError {
+    #[error("{reason}")]
+    Request { reason: String },
+}
+
+impl From<eyre::Report> for ControllerError {
+    fn from(error: eyre::Report) -> Self {
+        Self::Request {
+            reason: error.to_string(),
+        }
     }
-    Ok(format!("/proxies/{}", encode(name)))
+}
+
+/// The desktop UI supplies the authenticated, session-bound TUN service channel.
+#[uniffi::export(callback_interface)]
+#[async_trait::async_trait]
+pub trait TunControlChannel: Send + Sync {
+    async fn request(
+        &self,
+        operation: String,
+        arguments: HashMap<String, String>,
+    ) -> Result<String, ControllerError>;
 }
 
 #[derive(Debug, Deserialize)]
@@ -108,13 +125,16 @@ pub struct OverviewResponse {
     pub upload_total: i64,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct OverviewSnapshot {
+pub struct OverviewSnapshot {
     memory: i64,
     download_total: i64,
     upload_total: i64,
-    #[serde(rename = "connections", deserialize_with = "count_connections")]
+    #[serde(
+        rename(serialize = "connectionCount", deserialize = "connections"),
+        deserialize_with = "count_connections"
+    )]
     connection_count: u64,
 }
 
@@ -162,220 +182,164 @@ struct ConfigResponse {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct ProxiesResponse {
-    pub proxies: HashMap<String, Proxy>,
+    pub proxies: indexmap::IndexMap<String, Proxy>,
 }
 
-/// Clash HTTP API client using Unix domain socket
+enum Backend {
+    Http(HttpController),
+    Tun(Box<dyn TunControlChannel>),
+}
+
 #[derive(uniffi::Object)]
 pub struct ClashController {
-    #[allow(dead_code)]
-    socket_path: String,
-    // Constructed in the first async request, inside the Tokio runtime. Reusing
-    // the client also reuses its HTTP connection pool between polls.
-    #[cfg(unix)]
-    client: OnceCell<reqwest::Client>,
+    backend: Backend,
 }
 
 #[uniffi::export(async_runtime = "tokio")]
 impl ClashController {
-    /// Create a new HTTP client that connects via Unix domain socket
     #[uniffi::constructor]
     pub fn new(socket_path: String) -> Arc<Self> {
         Arc::new(Self {
-            socket_path,
-            #[cfg(unix)]
-            client: OnceCell::new(),
+            backend: Backend::Http(HttpController::unix(socket_path)),
         })
     }
 
-    /// Get all proxies
-    pub async fn get_proxies(&self) -> Result<Vec<Proxy>, EyreError> {
-        let mode = self.get_mode().await?.unwrap_or(Mode::Rule);
-
-        // If in direct mode, return a single DIRECT proxy
-        if matches!(mode, Mode::Direct) {
-            return Ok(vec![Proxy {
-                name: "DIRECT".to_string(),
-                proxy_type: "Direct".to_string(),
-                all: Vec::new(),
-                now: None,
-                history: Vec::new(),
-            }]);
-        }
-
-        let mut response: ProxiesResponse = self.request(Method::GET, "/proxies", None).await?;
-
-        // Get the order from GLOBAL proxy group's 'all' field
-        if let Some(global_group) = response.proxies.remove("GLOBAL") {
-            let mut sorted_proxies = Vec::new();
-
-            // First add proxies in GLOBAL's 'all' order
-            for name in &global_group.all {
-                if let Some(proxy) = response.proxies.get(name) {
-                    sorted_proxies.push(proxy.clone());
-                }
-            }
-
-            // Then add any remaining proxies not in GLOBAL's 'all'
-            for (name, proxy) in &response.proxies {
-                if !global_group.all.contains(name) {
-                    sorted_proxies.push(proxy.clone());
-                }
-            }
-
-            // Add GLOBAL group at the front when GLOBAL mode is active
-            if matches!(mode, Mode::Global) {
-                sorted_proxies.insert(0, global_group);
-            }
-
-            Ok(sorted_proxies)
-        } else {
-            // If no GLOBAL group, return proxies as a vec
-            Ok(response.proxies.values().cloned().collect())
-        }
+    #[uniffi::constructor]
+    pub fn loopback(port: u16, secret: String) -> Arc<Self> {
+        Arc::new(Self {
+            backend: Backend::Http(HttpController::loopback(port, secret)),
+        })
     }
 
-    /// Select a proxy for a group
+    #[uniffi::constructor]
+    pub fn tun(channel: Box<dyn TunControlChannel>) -> Arc<Self> {
+        Arc::new(Self {
+            backend: Backend::Tun(channel),
+        })
+    }
+
+    pub async fn check_ready(&self) -> Result<(), ControllerError> {
+        self.bytes(Operation::Version).await.map(|_| ())
+    }
+
+    pub async fn get_proxies(&self) -> Result<Vec<Proxy>, ControllerError> {
+        let mode = self.get_mode().await?.unwrap_or(Mode::Rule);
+        if matches!(mode, Mode::Direct) {
+            return Ok(vec![Proxy {
+                name: "DIRECT".into(),
+                proxy_type: "Direct".into(),
+                all: vec![],
+                now: None,
+                history: vec![],
+            }]);
+        }
+        let ProxiesResponse { mut proxies } = self.request(Operation::Proxies).await?;
+        let mut ordered = Vec::with_capacity(proxies.len());
+        if let Some(global) = proxies.shift_remove("GLOBAL") {
+            let order: indexmap::IndexSet<String> =
+                global.all.iter().chain(proxies.keys()).cloned().collect();
+            if matches!(mode, Mode::Global) {
+                ordered.push(global);
+            }
+            ordered.extend(order.iter().filter_map(|name| proxies.swap_remove(name)));
+        } else {
+            ordered.extend(proxies.into_values());
+        }
+        Ok(ordered)
+    }
+
     pub async fn select_proxy(
         &self,
         group_name: String,
         proxy_name: String,
-    ) -> Result<(), EyreError> {
-        let body = serde_json::json!(
-            {
-                "name": proxy_name
-            }
-        );
-
-        let path = proxy_path(&group_name)?;
-        self.request_no_response(Method::PUT, &path, Some(serde_json::to_vec(&body)?))
-            .await
+    ) -> Result<(), ControllerError> {
+        self.bytes(Operation::Select {
+            group: &group_name,
+            name: &proxy_name,
+        })
+        .await
+        .map(|_| ())
     }
 
-    /// Get proxy delay
     pub async fn get_proxy_delay(
         &self,
         name: String,
         url: Option<String>,
         timeout: Option<i32>,
-    ) -> Result<DelayResponse, EyreError> {
-        let test_url = url.unwrap_or_else(|| "http://www.gstatic.com/generate_204".to_string());
-        let timeout_ms = timeout.unwrap_or(5000);
-
-        let path = format!(
-            "{}/delay?url={}&timeout={}",
-            proxy_path(&name)?,
-            encode(&test_url),
-            timeout_ms
-        );
-        self.request(Method::GET, &path, None).await
+    ) -> Result<DelayResponse, ControllerError> {
+        self.request(Operation::Delay {
+            name: &name,
+            url: url.as_deref().unwrap_or(DELAY_URL),
+            timeout: timeout.unwrap_or(DELAY_TIMEOUT),
+        })
+        .await
     }
 
-    /// Get active connections
-    pub async fn get_connections(&self) -> Result<ConnectionsResponse, EyreError> {
-        tokio::time::timeout(
-            STATS_REQUEST_TIMEOUT,
-            self.request(Method::GET, "/connections", None),
-        )
-        .await
-        .wrap_err("Connection statistics request timed out")?
+    pub async fn get_connections(&self) -> Result<ConnectionsResponse, ControllerError> {
+        tokio::time::timeout(STATS_REQUEST_TIMEOUT, self.request(Operation::Connections))
+            .await
+            .wrap_err("Connection statistics request timed out")?
     }
 
-    /// Get home statistics without allocating or transferring connection records.
-    /// The pinned core still generates a full /connections response; this avoids
-    /// the additional Rust/FFI/Kotlin object graphs, not the HTTP response body.
-    /// Its memory field also eliminates the separate /memory request.
-    pub async fn get_overview(&self) -> Result<OverviewResponse, EyreError> {
-        let snapshot: OverviewSnapshot = tokio::time::timeout(
-            STATS_REQUEST_TIMEOUT,
-            self.request(Method::GET, "/connections", None),
-        )
-        .await
-        .wrap_err("Overview statistics request timed out")??;
-        Ok(snapshot.into())
+    pub async fn get_overview(&self) -> Result<OverviewResponse, ControllerError> {
+        let bytes = tokio::time::timeout(STATS_REQUEST_TIMEOUT, self.bytes(Operation::Overview))
+            .await
+            .wrap_err("Overview statistics request timed out")??;
+        match self.backend {
+            Backend::Http(_) => Ok(parse::<OverviewSnapshot>(&bytes)?.into()),
+            Backend::Tun(_) => {
+                #[derive(Deserialize)]
+                #[serde(rename_all = "camelCase")]
+                struct ServiceOverview {
+                    memory: i64,
+                    connection_count: u64,
+                    download_total: i64,
+                    upload_total: i64,
+                }
+                let summary: ServiceOverview = parse(&bytes)?;
+                Ok(OverviewSnapshot {
+                    memory: summary.memory,
+                    connection_count: summary.connection_count,
+                    download_total: summary.download_total,
+                    upload_total: summary.upload_total,
+                }
+                .into())
+            }
+        }
     }
 }
 
 impl ClashController {
-    async fn get_mode(&self) -> Result<Option<Mode>, EyreError> {
-        let config: ConfigResponse = self.request(Method::GET, "/configs", None).await?;
+    async fn get_mode(&self) -> Result<Option<Mode>, ControllerError> {
+        let config: ConfigResponse = self.request(Operation::Mode).await?;
         Ok(config.mode)
     }
 
-    #[cfg(unix)]
-    async fn do_request(
+    async fn request<T: serde::de::DeserializeOwned>(
         &self,
-        method: Method,
-        path: &str,
-        body: Option<Vec<u8>>,
-    ) -> Result<Bytes, EyreError> {
-        let client = self.client.get_or_try_init(|| {
-            reqwest::Client::builder()
-                .unix_socket(self.socket_path.as_str())
-                .http1_only()
-                .no_proxy()
-                .redirect(reqwest::redirect::Policy::none())
-                .retry(reqwest::retry::never())
-                .pool_idle_timeout(Duration::from_secs(15))
-                .pool_max_idle_per_host(1)
-                .build()
-                .wrap_err("Failed to build controller HTTP client")
-        })?;
-        // localhost supplies the HTTP authority. The client connects only to the configured socket.
-        let mut request = client
-            .request(method, format!("http://localhost{path}"))
-            .header(reqwest::header::CONTENT_TYPE, "application/json");
-        if let Some(body) = body {
-            request = request.body(body);
+        op: Operation<'_>,
+    ) -> Result<T, ControllerError> {
+        parse(&self.bytes(op).await?)
+    }
+
+    async fn bytes(&self, op: Operation<'_>) -> Result<Bytes, ControllerError> {
+        match &self.backend {
+            Backend::Http(http) => Ok(http.execute(op).await?),
+            Backend::Tun(channel) => {
+                let (name, args) = op.service_request()?;
+                Ok(channel.request(name.into(), args).await?.into())
+            }
         }
-        let response = request.send().await.wrap_err("HTTP request failed")?;
-        if !response.status().is_success() {
-            eyre::bail!("HTTP status error: {}", response.status());
-        }
-        response
-            .bytes()
-            .await
-            .wrap_err("Failed to read response body")
     }
+}
 
-    #[cfg(not(unix))]
-    async fn do_request(
-        &self,
-        _method: Method,
-        _path: &str,
-        _body: Option<Vec<u8>>,
-    ) -> Result<Bytes, EyreError> {
-        Err(eyre::eyre!(
-            "ClashController requires Unix domain sockets, which are not available on this platform"
-        ))
-    }
-
-    async fn request_no_response(
-        &self,
-        method: Method,
-        path: &str,
-        body: Option<Vec<u8>>,
-    ) -> Result<(), EyreError> {
-        self.do_request(method, path, body).await.map(|_| ())
-    }
-
-    async fn request<T>(
-        &self,
-        method: Method,
-        path: &str,
-        body: Option<Vec<u8>>,
-    ) -> Result<T, EyreError>
-    where
-        T: serde::de::DeserializeOwned,
-    {
-        let body_bytes = self.do_request(method, path, body).await?;
-        serde_json::from_slice(&body_bytes).wrap_err_with(|| {
-            format!(
-                "Failed to parse JSON response: {}",
-                String::from_utf8_lossy(&body_bytes)
-            )
-        })
-    }
+fn parse<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> Result<T, ControllerError> {
+    Ok(serde_json::from_slice(bytes).wrap_err_with(|| {
+        format!(
+            "Failed to parse JSON response: {}",
+            String::from_utf8_lossy(bytes)
+        )
+    })?)
 }
 
 #[cfg(test)]

@@ -15,7 +15,7 @@ generate-bindings *cargo_args:
   )
   cargo run "$@" -p uniffi-bindgen generate \
     --library "$bindings_libs/arm64-v8a/libclash_android_ffi.so" \
-    --language kotlin \
+    --config android-bindings.toml --language kotlin \
     --out-dir ../core/src/main/java
   rm -f ../core/src/main/java/uniffi/profile_transfer/profile_transfer.kt
 
@@ -35,3 +35,7 @@ phone:
 test-emulator *args:
   import runpy
   runpy.run_path("traffic-test/emulator", run_name="__main__")
+
+# Build the local Swift package with device and simulator static libraries (macOS + Xcode).
+ios-controller:
+  sh ios/build-controller.sh

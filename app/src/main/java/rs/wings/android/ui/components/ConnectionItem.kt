@@ -18,7 +18,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import rs.wings.android.R
 import rs.wings.android.formatSize
-import uniffi.clash_android_ffi.Connection
+import uniffi.wings_controller.Connection
 
 @Composable
 fun ConnectionItem(

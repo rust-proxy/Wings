@@ -1,0 +1,3 @@
+[bindings.swift]
+module_name = "WingsController"
+ffi_module_name = "WingsControllerFFI"

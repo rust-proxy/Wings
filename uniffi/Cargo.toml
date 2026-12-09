@@ -4,6 +4,7 @@ members = [
     "clash-android-ffi",
     "uniffi-bindgen",
     "desktop-core",
+    "wings-controller",
 ]
 resolver = "2"
 

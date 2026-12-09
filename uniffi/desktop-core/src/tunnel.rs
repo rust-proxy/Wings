@@ -208,18 +208,6 @@ pub fn routes_ready() -> Result<bool> {
     }))
 }
 
-pub fn api(endpoint: &str) -> Result<reqwest::Client> {
-    let builder = reqwest::Client::builder()
-        .no_proxy()
-        .redirect(reqwest::redirect::Policy::none())
-        .timeout(Duration::from_secs(8));
-    #[cfg(unix)]
-    let builder = builder.unix_socket(std::path::PathBuf::from(endpoint));
-    #[cfg(windows)]
-    let builder = builder.windows_named_pipe(endpoint.to_owned());
-    Ok(builder.build()?)
-}
-
 pub async fn worker(endpoint: String) -> Result<()> {
     let cwd = std::env::current_dir()?;
     SafePaths::install(&cwd, false)?;
@@ -243,7 +231,7 @@ pub async fn worker(endpoint: String) -> Result<()> {
         closed.cancel();
     });
     let (logs, _) = tokio::sync::broadcast::channel(16);
-    let client = api(&endpoint)?;
+    let client = wings_controller::HttpController::worker(endpoint.clone());
     let core = clash_lib::start(
         cfg,
         cwd.to_string_lossy().into_owned(),
@@ -263,7 +251,7 @@ pub async fn worker(endpoint: String) -> Result<()> {
                         crate::linux_routes::install(&cwd, &uplink)?;
                         policy_installed = true;
                     }
-                    if interface()?.is_some() && routes_ready()? && client.get("http://localhost/version").send().await.is_ok_and(|r|r.status().is_success()) { break; }
+                    if interface()?.is_some() && routes_ready()? && client.execute(wings_controller::Operation::Version).await.is_ok() { break; }
                     tokio::time::sleep(Duration::from_millis(150)).await;
                 }
                 anyhow::Ok(())

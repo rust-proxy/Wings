@@ -27,7 +27,8 @@ verify_lib() {
 for abi in arm64-v8a armeabi-v7a x86_64; do
   verify_lib "$abi" libclash_android_ffi.so "core/build/rustJniLibs/android/$abi/libclash_android_ffi.so"
   exports=$("${readelf[0]}" --dyn-syms --wide "$work/packed.so")
-  for symbol in Java_rs_wings_android_Application_javaInit uniffi_clash_android_ffi_fn_func_open_transfer; do
+  for symbol in Java_rs_wings_android_Application_javaInit clash_android_tproxy_main \
+      uniffi_clash_android_ffi_fn_func_open_transfer uniffi_wings_controller_fn_method_clashcontroller_get_proxies; do
     grep -w "$symbol" <<< "$exports" > /dev/null || { echo "Missing $symbol for $abi" >&2; exit 1; }
   done
 done

@@ -35,7 +35,7 @@ internal class DesktopSession(
 		installed = status.installed
 		if (active?.id != status.id) {
 			controller?.close()
-			controller = status.id?.let { DesktopController(service, status) }
+			controller = status.id?.let { DesktopController(status, service::request) }
 		}
 		active = status.takeIf { it.id != null }
 		state.value = if (active == null) VpnSessionState.Stopped else VpnSessionState.Ready()

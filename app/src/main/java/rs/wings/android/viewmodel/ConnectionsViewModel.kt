@@ -12,7 +12,7 @@ import rs.wings.android.data.AppData
 import rs.wings.android.data.ConnectionsRepository
 import rs.wings.android.service.VpnController
 import rs.wings.android.service.coreReadyChanges
-import uniffi.clash_android_ffi.Connection
+import uniffi.wings_controller.Connection
 
 sealed interface ConnectionRefresh {
 	data object Idle : ConnectionRefresh
