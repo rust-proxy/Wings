@@ -24,6 +24,7 @@ compose = "1.7.8"
 ktlint-compose = "0.6.10"
 
 [libraries]
+jbr-api = { module = "org.jetbrains.runtime:jbr-api", version = "1.12.0" }
 desktop-material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "composeMultiplatform" }
 desktop-resources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "composeMultiplatform" }
 desktop-ui-test = { module = "org.jetbrains.compose.ui:ui-test", version.ref = "composeMultiplatform" }

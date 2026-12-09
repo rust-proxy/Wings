@@ -12,13 +12,19 @@ plugins {
 }
 
 kotlin {
-	jvmToolchain(25)
+	jvmToolchain {
+		languageVersion.set(JavaLanguageVersion.of(25))
+		vendor.set(JvmVendorSpec.JETBRAINS)
+	}
 }
+
+val desktopJdk = javaToolchains.launcherFor(java.toolchain).map { it.metadata.installationPath }
 
 dependencies {
 	implementation(project(":shared"))
 	implementation(compose.desktop.currentOs)
 	implementation(libs.desktop.material3)
+	implementation(libs.jbr.api)
 	implementation(libs.desktop.resources)
 	implementation(libs.kotlinx.serialization.json)
 	testImplementation(kotlin("test-junit"))
@@ -55,7 +61,7 @@ val stageDesktopCore by tasks.registering(Sync::class) {
 	from(coreBinary) { filePermissions { unix("755") } }
 	if (executable.endsWith(".exe")) {
 		// The Rust process loads its own MSVC runtime, independently of the JVM launcher.
-		from(File(System.getProperty("java.home"), "bin")) { include("vcruntime140*.dll") }
+		from(desktopJdk.map { it.dir("bin") }) { include("vcruntime140*.dll") }
 	}
 	into(desktopResources.map { it.dir("common") })
 }
@@ -91,6 +97,7 @@ tasks.test {
 
 compose.desktop {
 	application {
+		javaHome = desktopJdk.get().asFile.absolutePath
 		mainClass = "rs.wings.desktop.MainKt"
 		jvmArgs("--enable-native-access=ALL-UNNAMED")
 		nativeDistributions {

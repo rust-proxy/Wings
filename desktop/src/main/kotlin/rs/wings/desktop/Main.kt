@@ -1,6 +1,7 @@
 package rs.wings.desktop
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -21,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import com.jetbrains.JBR
 import kotlinx.coroutines.launch
 import java.awt.Dimension
 import java.awt.FileDialog
@@ -34,23 +36,35 @@ fun main() =
 		val scope = rememberCoroutineScope()
 		val session = remember { DesktopSession(scope) }
 		val windowState = rememberWindowState(width = 960.dp, height = 640.dp)
+		val decorations = remember { JBR.getWindowDecorations() }
 		LaunchedEffect(session) { session.observe() }
+		val closeWindow: () -> Unit = {
+			scope.launch {
+				session.closeWindow()
+				exitApplication()
+			}
+		}
 		Window(
-			onCloseRequest = {
-				scope.launch {
-					session.closeWindow()
-					exitApplication()
-				}
-			},
+			onCloseRequest = closeWindow,
 			title = "Wings",
 			state = windowState,
+			undecorated = decorations == null,
 		) {
 			window.minimumSize = Dimension(530, 390)
 			LaunchedEffect(window) {
 				window.iconImage = ImageIO.read(checkNotNull(DesktopPage::class.java.getResource("/wings.png")))
 			}
 			MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
-				Surface(Modifier.fillMaxSize()) { DesktopApp(window, session, visible = !windowState.isMinimized) }
+				Surface(Modifier.fillMaxSize()) {
+					Column {
+						if (decorations != null) {
+							NativeTitleBar(window, decorations)
+						} else {
+							ComposeTitleBar(windowState, closeWindow)
+						}
+						DesktopApp(window, session, visible = !windowState.isMinimized)
+					}
+				}
 			}
 		}
 	}
