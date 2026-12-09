@@ -41,6 +41,9 @@ jobs:
           java-version: '25'
       - uses: gradle/actions/setup-gradle@v6.4.1
       - uses: dtolnay/rust-toolchain@stable
+      - name: Enable long paths for Cargo Git dependencies
+        if: runner.os == 'Windows'
+        run: git config --global core.longpaths true
       - name: Build and test the desktop distribution
         shell: bash
         run: ./gradlew --configure-on-demand :desktop:test :desktop:packageDistributionForCurrentOS
