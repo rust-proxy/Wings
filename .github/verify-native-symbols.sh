@@ -26,7 +26,10 @@ verify_lib() {
 }
 for abi in arm64-v8a armeabi-v7a x86_64; do
   verify_lib "$abi" libclash_android_ffi.so "core/build/rustJniLibs/android/$abi/libclash_android_ffi.so"
-  "${readelf[0]}" --dyn-syms --wide "$work/packed.so" | grep -w 'uniffi_clash_android_ffi_fn_func_open_transfer' > /dev/null
+  exports=$("${readelf[0]}" --dyn-syms --wide "$work/packed.so")
+  for symbol in Java_rs_wings_android_Application_javaInit uniffi_clash_android_ffi_fn_func_open_transfer; do
+    grep -w "$symbol" <<< "$exports" > /dev/null || { echo "Missing $symbol for $abi" >&2; exit 1; }
+  done
 done
 if unzip -Z1 "${apks[0]}" | grep -E '^lib/[^/]+/libprofile_transfer\.so$' > /dev/null; then
   echo "Unexpected standalone profile-transfer library in APK" >&2

@@ -7,7 +7,7 @@ use std::{
 };
 use tracing::{error, info};
 
-#[unsafe(export_name = "Java_rs_clash_android_Application_javaInit")]
+#[unsafe(export_name = "Java_rs_wings_android_Application_javaInit")]
 pub extern "system" fn java_init(
     mut env: jni::EnvUnowned,
     _class: jni::objects::JClass,

@@ -3,7 +3,7 @@ import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesS
 import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.provider.ValueSource
 import org.gradle.api.provider.ValueSourceParameters
-import rs.clash.build.CargoWorkspace
+import rs.wings.build.CargoWorkspace
 
 plugins {
 	alias(libs.plugins.android.application)
@@ -174,7 +174,7 @@ android {
 	buildToolsVersion = rootProject.extra["buildToolsVersion"] as String
 	val keystore = env("KEYSTORE_FILE")
 
-	namespace = "rs.clash.android"
+	namespace = "rs.wings.android"
 	compileSdk {
 		version =
 			release(providers.gradleProperty("clashCompileSdk").get().toInt()) {
@@ -182,7 +182,7 @@ android {
 			}
 	}
 	defaultConfig {
-		applicationId = "rs.clash.android"
+		applicationId = "rs.wings.android"
 		minSdk = clashMinSdk
 		targetSdk = 37
 		versionCode = verCode
@@ -190,7 +190,7 @@ android {
 		buildConfigField("boolean", "TESTING_CHANNEL", isDevVersion.toString())
 		buildConfigField("String", "UPDATE_REPOSITORY", "\"${env("GITHUB_REPOSITORY") ?: "rust-proxy/Wings"}\"")
 
-		resValue("string", "app_name", if (keystore == null) "Wings dev" else "Wings")
+		resValue("string", "app_name", "Wings")
 		resValue("string", "app_ver", verName)
 
 		testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -232,9 +232,8 @@ android {
 		debug {
 			buildConfigField("boolean", "FIREBASE_ENABLED", firebaseDebug.toString())
 			isMinifyEnabled = false
-			if (keystore == null) {
-				applicationIdSuffix = ".dev"
-			}
+			applicationIdSuffix = ".dev"
+			resValue("string", "app_name", "Wings dev")
 		}
 	}
 	compileOptions {

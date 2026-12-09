@@ -9,7 +9,7 @@ kotlin {
 	jvmToolchain(25)
 	jvm()
 	android {
-		namespace = "rs.clash.shared"
+		namespace = "rs.wings.shared"
 		compileSdk {
 			version =
 				release(providers.gradleProperty("clashCompileSdk").get().toInt()) {

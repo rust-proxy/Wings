@@ -1,4 +1,4 @@
--keep class rs.clash.android.** { *; }
+-keep class rs.wings.android.** { *; }
 -keep class uniffi.clash_android_ffi.** { *; }
 
 # JNA specific rules

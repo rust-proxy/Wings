@@ -20,8 +20,8 @@ from clash_ui import ClashUi
 from ksu_manager import authorize
 
 ROOT = Path(__file__).resolve().parents[2]
-CLASH = "rs.clash.android.dev"
-TRAFFIC = "rs.clash.traffictest"
+CLASH = "rs.wings.android.dev"
+TRAFFIC = "rs.wings.traffictest"
 TEST = f"{TRAFFIC}.test/androidx.test.runner.AndroidJUnitRunner"
 POOL = "fdfe:dcba:9876::1/64"
 PROFILE = f"""mode: rule
@@ -206,7 +206,7 @@ def prepare(device):
                            f'<map><string name="profile_path">{private}/files/matrix.yaml</string></map>')]:
         device.shell("run-as", CLASH, "mkdir", "-p", path.split("/")[0])
         device.shell("run-as", CLASH, "sh", "-c", f"cat > {path}", input=contents.encode())
-    device.shell("am", "start", "-W", "-n", f"{CLASH}/rs.clash.android.MainActivity")
+    device.shell("am", "start", "-W", "-n", f"{CLASH}/rs.wings.android.MainActivity")
 
 
 def network(device):

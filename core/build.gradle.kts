@@ -1,6 +1,6 @@
 import java.io.File
 import net.mullvad.androidrust.CargoBuildTask
-import rs.clash.build.CargoWorkspace
+import rs.wings.build.CargoWorkspace
 
 plugins {
     alias(libs.plugins.android.library)
@@ -9,7 +9,7 @@ plugins {
 }
 
 android {
-    namespace = "rs.clash.android.ffi"
+    namespace = "rs.wings.android.ffi"
 	compileSdk {
 		version =
 			release(providers.gradleProperty("clashCompileSdk").get().toInt()) {

@@ -6,6 +6,8 @@ Wings 是基于 clash-rs 的 Android 代理客户端，支持 Android 7.0（API 
 
 按设备架构选择 `arm64-v8a`、`armeabi-v7a` 或 `x86_64` 的 APK，也可以安装包含三种架构的通用包。[下载 APK](https://github.com/rust-proxy/Wings/releases)
 
+Wings 的正式包名为 `rs.wings.android`，调试包名为 `rs.wings.android.dev`。原 Clash Android 用户需要手动安装 Wings，两款应用可以共存。请在旧应用仍可用时，通过文件或 LocalSend 将配置导入 Wings，或在 Wings 中重新添加订阅。
+
 ## VPN 快速上手
 
 1. 在「配置」页导入本地文件或订阅链接，然后激活该配置。
@@ -60,7 +62,7 @@ Android 入口 `:app` 负责 Compose 页面、ViewModel 生命周期、VPN 服�
 
 `just test-emulator` 在本地构建调试 APK 和 KernelSU 模块，启动一次只读的模拟器，依次测试 VPN / TPROXY、IPv6 开关和 Fake-IP 开关的全部 8 种组合。测试前后会在停止代理的状态下校验 IPv4 和 IPv6 回显。逐组结果保存在 `build/emulator-tests/<运行目录>/results.json`，同目录包含宿主机的 TCP、UDP 回显记录。任一组合失败时命令返回非零状态。
 
-运行需要项目的 Android 构建环境、`just`、`uv` 和一个 API 35 KernelSU 测试 AVD。AVD 需要支持 `adb shell su 0`，并预先向调试包 `rs.clash.android.dev` 授予 root，能通过 `10.0.2.2` 和 `fec0::2` 访问宿主机，并能解析和连接 `example.com:443`。默认使用 `ClashKsu35` 和 `~/.android/ksu-clash-api35/ramdisk-ksu.img`，可用 `CLASH_TEST_AVD`、`CLASH_TEST_RAMDISK` 指定匹配的 AVD 和 ramdisk。命令会在宿主机的两个回环地址上启动端口为 `39007` 的回显服务，并在结束后关闭服务和测试模拟器。
+运行需要项目的 Android 构建环境、`just`、`uv` 和一个 API 35 KernelSU 测试 AVD。AVD 需要支持 `adb shell su 0`，并预先向调试包 `rs.wings.android.dev` 授予 root，能通过 `10.0.2.2` 和 `fec0::2` 访问宿主机，并能解析和连接 `example.com:443`。默认使用 `ClashKsu35` 和 `~/.android/ksu-clash-api35/ramdisk-ksu.img`，可用 `CLASH_TEST_AVD`、`CLASH_TEST_RAMDISK` 指定匹配的 AVD 和 ramdisk。命令会在宿主机的两个回环地址上启动端口为 `39007` 的回显服务，并在结束后关闭服务和测试模拟器。
 
 GitHub Actions 在 PR 和主分支构建中将同一次构建的调试 APK 和模块交给独立的 Ubuntu runner。它创建一次性的 API 35 KernelSU AVD，执行 `just test-emulator --prebuilt`。八组测试全部通过后，可在该次运行的 Artifacts 中下载 `emulator-report-<SHA>-<attempt>`，其中包含 `results.json`。在 `main` 上，CI 随后才更新 `latest` 预发布。任一组测试失败时，上一版仍可下载。
 
@@ -69,7 +71,7 @@ GitHub Actions 在 PR 和主分支构建中将同一次构建的调试 APK 和�
 在已安装 `traffic-test` 调试 APK 和 androidTest APK 的设备上，也可以单独运行探针：
 
 ```sh
-adb -s <serial> shell am instrument -w -r -e class rs.clash.traffictest.TrafficProbeTest rs.clash.traffictest.test/androidx.test.runner.AndroidJUnitRunner
+adb -s <serial> shell am instrument -w -r -e class rs.wings.traffictest.TrafficProbeTest rs.wings.traffictest.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
 `INSTRUMENTATION_STATUS: probes=` 后是单行 JSON。每个探针返回耗时以及结果值或错误；八组组合各自的通过条件由宿主脚本判定。可用 `-e v4`、`-e v6`、`-e port` 指定回显目标，`-e domain`、`-e range6` 指定 DNS/TLS 域名和预期 IPv6 地址池。

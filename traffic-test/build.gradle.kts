@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-	namespace = "rs.clash.traffictest"
+	namespace = "rs.wings.traffictest"
 	compileSdk {
 		version =
 			release(providers.gradleProperty("clashCompileSdk").get().toInt()) {
@@ -14,7 +14,7 @@ android {
 	}
 	buildToolsVersion = rootProject.extra["buildToolsVersion"] as String
 	defaultConfig {
-		applicationId = "rs.clash.traffictest"
+		applicationId = "rs.wings.traffictest"
 		testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 		minSdk = 29
 		targetSdk = 37
