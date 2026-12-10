@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -23,12 +24,9 @@ import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
@@ -49,19 +47,20 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.StateFlow
 import org.jetbrains.compose.resources.DrawableResource
 import rs.wings.android.data.ProxyInfo
 import rs.wings.android.service.VpnSessionState
 import rs.wings.android.viewmodel.PanelAction
+import rs.wings.android.viewmodel.PanelUiState
 import rs.wings.android.viewmodel.ProxyDelay
 import rs.wings.android.viewmodel.ProxyPanel
 import rs.wings.desktop.resources.Res
-import rs.wings.desktop.resources.arrow_drop_down
 import rs.wings.desktop.resources.dashboard
+import rs.wings.desktop.resources.keyboard_arrow_right
 import rs.wings.desktop.resources.refresh
 import rs.wings.desktop.resources.speed
 
@@ -90,6 +89,7 @@ internal fun ProxyGroups(
 	controller: DesktopController,
 	session: StateFlow<VpnSessionState>,
 	visible: Boolean,
+	landscape: Boolean,
 ) {
 	val scope = rememberCoroutineScope()
 	val panel = remember(controller) { ProxyPanel(controller, session, scope) }
@@ -97,39 +97,64 @@ internal fun ProxyGroups(
 	var error by remember(panel) { mutableStateOf<String?>(null) }
 	LaunchedEffect(panel, visible) { if (visible) panel.observe() }
 	LaunchedEffect(panel) { panel.effects.collect { error = it.detail } }
+	ProxyGroupsContent(state, error, landscape) { action ->
+		if (action == PanelAction.Refresh) error = null
+		panel.onAction(action)
+	}
+}
+
+@Composable
+internal fun ProxyGroupsContent(
+	state: PanelUiState,
+	error: String?,
+	landscape: Boolean,
+	onAction: (PanelAction) -> Unit,
+) {
 	var selected by rememberSaveable { mutableStateOf<String?>(null) }
 	val groups = state.groups
-	val group = groups.firstOrNull { it.name == selected } ?: groups.firstOrNull()
-	Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-		PageHeading(DesktopPage.Proxies) {
-			if (group != null) {
-				PanelButton(Res.drawable.speed, label("testDelay")) { panel.onAction(PanelAction.TestGroupDelay(group.name)) }
-			}
-			PanelButton(Res.drawable.refresh, label("refresh"), enabled = !state.isRefreshing) {
-				error = null
-				panel.onAction(PanelAction.Refresh)
-			}
-		}
-		error?.let { ErrorNotice(it) }
-		if (group == null) {
-			if (state.isLoading) {
-				Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-			} else if (error == null) {
-				PanelMessage(label("noGroups"))
-			}
-			return@Column
-		}
-		BoxWithConstraints(Modifier.fillMaxSize()) {
-			val onSelect: (String) -> Unit = { name -> panel.onAction(PanelAction.SelectProxy(group.name, name)) }
-			if (maxWidth >= 660.dp) {
-				Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-					GroupList(groups, group.name, { selected = it }, Modifier.width(186.dp))
-					key(group.name) { Nodes(group, state.delays, onSelect) }
+	val groupScroll = rememberLazyListState()
+	BoxWithConstraints(Modifier.fillMaxSize()) {
+		val groupWidth = (maxWidth * 0.4f).coerceIn(180.dp, 320.dp)
+		val requiredWidth = groupWidth + 280.dp
+		val twoPanes = maxWidth >= if (landscape) requiredWidth else requiredWidth * 1.25f
+		val selectedGroup = groups.firstOrNull { it.name == selected }
+		val group = selectedGroup ?: groups.firstOrNull().takeIf { twoPanes }
+		val detailOnly = !twoPanes && group != null
+		Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+			PageHeading(
+				DesktopPage.Proxies,
+				title = if (detailOnly) group.name else label("proxies"),
+				leading = {
+					if (detailOnly) {
+						IconButton(onClick = { selected = null }) {
+							DesktopIcon(Res.drawable.keyboard_arrow_right, label("backToGroups"), Modifier.rotate(180f))
+						}
+					}
+				},
+			) {
+				if (group != null) {
+					PanelButton(Res.drawable.speed, label("testDelay")) { onAction(PanelAction.TestGroupDelay(group.name)) }
 				}
-			} else {
-				Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-					GroupMenu(groups, group.name, onSelect = { selected = it })
-					key(group.name) { Nodes(group, state.delays, onSelect) }
+				PanelButton(Res.drawable.refresh, label("refresh"), enabled = !state.isRefreshing) { onAction(PanelAction.Refresh) }
+			}
+			error?.let { ErrorNotice(it) }
+			if (groups.isEmpty()) {
+				if (state.isLoading) {
+					Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+				} else if (error == null) {
+					PanelMessage(label("noGroups"))
+				}
+				return@Column
+			}
+			Row(Modifier.fillMaxSize()) {
+				if (!detailOnly) {
+					val modifier = if (twoPanes) Modifier.width(groupWidth).padding(end = 12.dp) else Modifier.fillMaxWidth()
+					GroupList(groups, group?.name, { selected = it }, groupScroll, modifier)
+				}
+				if (group != null) {
+					key(group.name) {
+						Nodes(group, state.delays) { name -> onAction(PanelAction.SelectProxy(group.name, name)) }
+					}
 				}
 			}
 		}
@@ -156,11 +181,11 @@ private fun PanelButton(
 @Composable
 private fun GroupList(
 	groups: List<ProxyInfo>,
-	selected: String,
+	selected: String?,
 	onSelect: (String) -> Unit,
+	scroll: LazyListState,
 	modifier: Modifier = Modifier,
 ) {
-	val scroll = rememberLazyListState()
 	Box(modifier) {
 		LazyColumn(Modifier.selectableGroup().padding(end = 8.dp), state = scroll, verticalArrangement = Arrangement.spacedBy(6.dp)) {
 			items(groups, key = { it.name }) { group ->
@@ -175,29 +200,6 @@ private fun GroupList(
 			}
 		}
 		VerticalScrollbar(rememberScrollbarAdapter(scroll), Modifier.align(Alignment.CenterEnd).fillMaxHeight())
-	}
-}
-
-@Composable
-private fun GroupMenu(
-	groups: List<ProxyInfo>,
-	selected: String,
-	onSelect: (String) -> Unit,
-) {
-	var expanded by remember { mutableStateOf(false) }
-	Box {
-		OutlinedButton(onClick = { expanded = true }) {
-			Text(selected, Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis)
-			DesktopIcon(Res.drawable.arrow_drop_down, null)
-		}
-		DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-			groups.forEach {
-				DropdownMenuItem(text = { Text(it.name) }, onClick = {
-					onSelect(it.name)
-					expanded = false
-				})
-			}
-		}
 	}
 }
 

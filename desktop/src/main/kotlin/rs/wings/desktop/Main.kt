@@ -99,7 +99,7 @@ private fun DesktopApp(
 			dialog.dispose()
 		}
 	}
-	DesktopLayout(page, onNavigate = { page = it }, error = session.error) {
+	DesktopLayout(page, onNavigate = { page = it }, error = session.error) { landscape ->
 		when (page) {
 			DesktopPage.Overview ->
 				OverviewPage(
@@ -124,7 +124,7 @@ private fun DesktopApp(
 				if (controller == null) {
 					PanelEmpty(state)
 				} else {
-					key(controller) { ProxyGroups(controller, session.state, visible) }
+					key(controller) { ProxyGroups(controller, session.state, visible, landscape) }
 				}
 			}
 			DesktopPage.Profile ->

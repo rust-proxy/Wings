@@ -24,6 +24,7 @@ dependencies {
 	implementation(project(":shared"))
 	implementation(compose.desktop.currentOs)
 	implementation(libs.desktop.material3)
+	implementation(libs.androidx.window.core)
 	implementation(libs.jbr.api)
 	implementation("net.java.dev.jna:jna:5.19.1")
 	implementation(libs.desktop.resources)

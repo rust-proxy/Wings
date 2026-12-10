@@ -26,6 +26,7 @@ ktlint-compose = "0.6.10"
 [libraries]
 jbr-api = { module = "org.jetbrains.runtime:jbr-api", version = "1.12.0" }
 desktop-material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "composeMultiplatform" }
+androidx-window-core = { module = "androidx.window:window-core", version = "1.5.1" }
 desktop-resources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "composeMultiplatform" }
 desktop-ui-test = { module = "org.jetbrains.compose.ui:ui-test", version.ref = "composeMultiplatform" }
 firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "firebaseBom" }
