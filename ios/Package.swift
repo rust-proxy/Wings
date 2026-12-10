@@ -1,6 +1,8 @@
 // swift-tools-version: 5.9
 import PackageDescription
 
+let nativeLibraries: [LinkerSetting] = [/* native-static-libs */]
+
 let package = Package(
     name: "WingsController",
     platforms: [.iOS(.v15)],
@@ -10,7 +12,7 @@ let package = Package(
     ],
     targets: [
         .binaryTarget(name: "WingsControllerFFI", path: "WingsControllerFFI.xcframework"),
-        .target(name: "WingsCore", dependencies: ["WingsControllerFFI"]),
-        .target(name: "WingsController", dependencies: ["WingsControllerFFI"])
+        .target(name: "WingsCore", dependencies: ["WingsControllerFFI"], linkerSettings: nativeLibraries),
+        .target(name: "WingsController", dependencies: ["WingsControllerFFI"], linkerSettings: nativeLibraries)
     ]
 )

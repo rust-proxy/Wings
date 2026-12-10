@@ -26,13 +26,15 @@ cargo run --locked -p uniffi-bindgen -- generate "$device" --language swift --no
 cp "$stage/WingsController.swift" "$package/Sources/WingsController/"
 cp "$stage/WingsCore.swift" "$package/Sources/WingsCore/"
 cp "$stage/WingsControllerFFI.h" "$stage/WingsCoreFFI.h" "$stage/headers/"
-python3 - "$stage" <<'PY'
+python3 - "$stage" "$package" <<'PY'
 from pathlib import Path
+import json
 import shlex
 import sys
 
 stage = Path(sys.argv[1])
 links = set()
+libraries = set()
 for log in stage.glob("*.log"):
     flags = next(line.split("native-static-libs:", 1)[1] for line in log.read_text().splitlines()
                  if "native-static-libs:" in line)
@@ -41,15 +43,21 @@ for log in stage.glob("*.log"):
         if flag == "-framework":
             links.add(f'link framework "{next(args)}"')
         elif flag.startswith("-l"):
-            links.add(f'link "{flag[2:]}"')
+            libraries.add(flag[2:])
 module = (stage / "WingsControllerFFI.modulemap").read_text()
 directives = ['header "WingsCoreFFI.h"', *sorted(links), "export *"]
 (stage / "headers/module.modulemap").write_text(module.replace("export *", "\n    ".join(directives)))
+# Pass system libraries explicitly to both SwiftPM consumers and the link test.
+# Apple's linker may skip an implicit library whose install name is versioned.
+libraries = sorted(libraries)
+settings = ", ".join(f".linkedLibrary({json.dumps(lib)})" for lib in libraries)
+template = Path("../ios/Package.swift").read_text()
+Path(sys.argv[2], "Package.swift").write_text(template.replace("/* native-static-libs */", settings))
+(stage / "native-libraries.rsp").write_text("".join(f"-l{lib}\n" for lib in libraries))
 PY
 xcrun lipo -create "$target_dir/aarch64-apple-ios-sim/release/$archive" "$target_dir/x86_64-apple-ios/release/$archive" -output "$stage/$archive"
 xcodebuild -create-xcframework -library "$device" -headers "$stage/headers" \
     -library "$stage/$archive" -headers "$stage/headers" -output "$package/WingsControllerFFI.xcframework"
-cp ../ios/Package.swift "$package/"
 # Compile the two Swift modules independently, as SwiftPM does, and link them
 # against the single archive under Packet Tunnel extension restrictions.
 sdk=$(xcrun --sdk iphoneos --show-sdk-path)
@@ -72,7 +80,8 @@ func checkLifecycle(profile: String, workDir: String) async throws {
     try await core.awaitStopped()
 }
 SWIFT
-swiftc_ios "$stage/main.swift" "$stage/WingsController.o" "$stage/WingsCore.o" "$device" -o "$stage/link-check"
+swiftc_ios "$stage/main.swift" "$stage/WingsController.o" "$stage/WingsCore.o" "$device" \
+    @"$stage/native-libraries.rsp" -o "$stage/link-check"
 mkdir -p "$out/WingsController"
 ditto "$package" "$out/WingsController"
 echo "$out/WingsController"
