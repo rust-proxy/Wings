@@ -14,6 +14,8 @@ Wings 的正式包名为 `rs.wings.android`，调试包名为 `rs.wings.android.
 
 从[发布页](https://github.com/rust-proxy/Wings/releases)下载 Windows MSI、macOS DMG 或 Linux DEB 安装包。
 
+Windows 上直接运行新的 MSI 即可覆盖安装同版本或更早的发布包。安装后可从开始菜单或桌面的 Wings 快捷方式启动应用。
+
 横向窗口使用左侧导航，纵向或正方形窗口使用底部导航。在「配置」页选择本地 Clash YAML，在「设置 → 代理模式」选择 HTTP / SOCKS 或 TUN。回到「总览」，点击电源按钮启动或停止代理。总览显示累计下载、上传、活跃连接数和内存占用。在「代理」页可以切换节点和测速。内容区较宽时，代理组和节点并排显示。单栏时，点选代理组查看节点，点击返回按钮可切换代理组。
 
 - **HTTP / SOCKS** 是默认模式。启动后，将需要代理的应用指向「总览」中的监听地址。内核按配置文件所在目录解析相对路径。如果配置没有定义入站、入站提供者或 TUN，默认监听 `127.0.0.1:7890`。关闭窗口会停止此内核。
@@ -43,6 +45,13 @@ TUN 模式读取最多 2 MiB 的 UTF-8 配置。请使用内联代理、代理�
 | `./gradlew --configure-on-demand :desktop:packageDistributionForCurrentOS` | 在目标系统上构建 Windows MSI、macOS DMG 或 Linux DEB |
 
 桌面 TUN 的流量回归在隔离环境中运行。Linux 在构建应用目录后运行 `sudo python3 desktop/src/test/tun/linux.py /绝对路径/wings-desktop-core`；追加打包的 `Wings/bin/Wings` 路径可以同时验证两次窗口关闭，需要可用的 X11 显示和 Python 的 `python-xlib`。Windows 在一次性虚拟机中安装 MSI 和服务后，以绑定的普通用户运行 `desktop/src/test/tun/windows.ps1`。两个脚本检查双栈 TCP 回显、节点切换以及停止前后的网络状态。
+
+Windows MSI 回归测试在临时差分盘中依次安装版本号相同的旧包和新包，检查旧包已被替换，并验证开始菜单和桌面快捷方式都指向已安装的 `Wings.exe`。在可访问 `/dev/kvm` 的 Linux Podman 引擎上，从 Wings 仓库根目录运行以下命令。需要 Python 3.11+、本地 `qemu-test` checkout 和包含完整 Windows x64 QGA 基线盘链的 QEMU 数据目录。
+
+```sh
+PYTHONPATH=../rust-proxy/qemu-test python3 desktop/src/test/windows/msi_upgrade.py \
+  --data ../rust-proxy/QEMU /path/to/previous.msi /path/to/current.msi
+```
 
 ## Android VPN 快速上手
 

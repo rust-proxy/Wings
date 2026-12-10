@@ -2,6 +2,7 @@ import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.compose.desktop.application.tasks.AbstractCreateDistributableTask
 import org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask
 import rs.wings.build.CargoWorkspace
+import java.util.zip.ZipFile
 
 plugins {
 	alias(libs.plugins.kotlin.jvm)
@@ -98,7 +99,31 @@ val packagedResources =
 		else -> "Wings/lib/app/resources"
 	}
 
+// The public latest build can change while wingsVersion stays the same.
+val msiResources = layout.buildDirectory.dir("msiResources")
+val prepareMsiResources by tasks.registering {
+	val jpackageModule = desktopJdk.map { it.file("jmods/jdk.jpackage.jmod") }
+	inputs.file(jpackageModule)
+	val template = msiResources.map { it.file("main.wxs") }
+	outputs.file(template)
+	doLast {
+		val source =
+			ZipFile(jpackageModule.get().asFile).use { jmod ->
+				val entry = jmod.getEntry("classes/jdk/jpackage/internal/resources/main.wxs")
+				jmod.getInputStream(entry).bufferedReader().use { it.readText() }
+			}
+		val productId = "Id=\"\$(var.JpProductCode)\""
+		val upgradeLimit = "IncludeMaximum=\"\$(var.JpUpgradeVersionOnlyDetectUpgrade)\""
+		check(productId in source && upgradeLimit in source) { "Unexpected jpackage WiX upgrade template" }
+		template.get().asFile.writeText(source.replace(productId, "Id=\"*\"").replace(upgradeLimit, "IncludeMaximum=\"yes\""))
+	}
+}
+
 tasks.withType<AbstractJPackageTask>().configureEach {
+	if (targetFormat == TargetFormat.Msi) {
+		inputs.files(prepareMsiResources)
+		freeArgs.addAll("--resource-dir", msiResources.get().asFile.absolutePath)
+	}
 	if (targetFormat == TargetFormat.AppImage) {
 		// A change to the core alone must invalidate the cached jpackage image.
 		inputs.files(stageDesktopCore)
@@ -136,7 +161,14 @@ compose.desktop {
 			macOS.iconFile.set(project.file("icons/wings.icns"))
 			linux.packageName = "wings"
 			linux.iconFile.set(rootProject.file("app/src/main/ic_launcher-playstore.png"))
-			windows.iconFile.set(project.file("icons/wings.ico"))
+			windows {
+				iconFile.set(project.file("icons/wings.ico"))
+				// Keep upgrades compatible with the MSI already published on GitHub.
+				upgradeUuid = "85ff7d9f-8280-3f6e-98b6-f96891505439"
+				menu = true
+				menuGroup = "Wings"
+				shortcut = true
+			}
 			modules("java.net.http", "java.prefs", "jdk.unsupported")
 			appResourcesRootDir.set(stageDesktopCore.map { desktopResources.get() })
 		}
