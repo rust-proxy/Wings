@@ -97,6 +97,10 @@ fn dns_keeps_profile_nameservers_and_tcp_listener_while_applying_overrides() {
         ..vpn()
     };
     let config = build("dns:\n  default-nameserver: ['192.0.2.1']\n  nameserver: ['192.0.2.2']\n  listen: {tcp: '127.0.0.1:1053'}", &over, Some(true)).unwrap();
+    assert!(matches!(
+        config.core.tun.dns_interception,
+        TunDnsHijack::Udp53
+    ));
     let dns = config.core.dns;
     assert_eq!(
         config.tcp_dns,

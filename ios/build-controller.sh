@@ -51,17 +51,11 @@ xcrun lipo -create "$target_dir/aarch64-apple-ios-sim/release/$archive" "$target
 xcodebuild -create-xcframework -library "$device" -headers "$stage/headers" \
     -library "$stage/$archive" -headers "$stage/headers" -output "$package/WingsControllerFFI.xcframework"
 cp ../ios/Package.swift "$package/"
-# Compile the two Swift modules independently, as SwiftPM does, and link them
-# against the single archive under Packet Tunnel extension restrictions.
-sdk=$(xcrun --sdk iphoneos --show-sdk-path)
+# Exercise the same device and simulator slices that SwiftPM consumers link.
 swiftc_ios() {
-    xcrun --sdk iphoneos swiftc -sdk "$sdk" -target arm64-apple-ios15.0 \
-        -application-extension -I "$stage/headers" -I "$stage" "$@"
+    xcrun --sdk "$platform" swiftc -sdk "$sdk" -target "$triple" \
+        -application-extension -I "$stage/headers" -I "$modules" "$@"
 }
-for module in WingsController WingsCore; do
-    swiftc_ios -parse-as-library -module-name "$module" -emit-object -emit-module \
-        -emit-module-path "$stage/$module.swiftmodule" "$stage/$module.swift" -o "$stage/$module.o"
-done
 cat >"$stage/main.swift" <<'SWIFT'
 import WingsController
 import WingsCore
@@ -73,7 +67,20 @@ func checkLifecycle(profile: String, workDir: String) async throws {
     try await core.awaitStopped()
 }
 SWIFT
-swiftc_ios "$stage/main.swift" "$stage/WingsController.o" "$stage/WingsCore.o" "$device" -o "$stage/link-check"
+for triple in arm64-apple-ios15.0 arm64-apple-ios15.0-simulator x86_64-apple-ios15.0-simulator; do
+    case "$triple" in
+        *-simulator) platform=iphonesimulator; library="$stage/$archive" ;;
+        *) platform=iphoneos; library="$device" ;;
+    esac
+    sdk=$(xcrun --sdk "$platform" --show-sdk-path)
+    modules="$stage/$triple"
+    mkdir -p "$modules"
+    for module in WingsController WingsCore; do
+        swiftc_ios -parse-as-library -module-name "$module" -emit-object -emit-module \
+            -emit-module-path "$modules/$module.swiftmodule" "$stage/$module.swift" -o "$modules/$module.o"
+    done
+    swiftc_ios "$stage/main.swift" "$modules/WingsController.o" "$modules/WingsCore.o" "$library" -o "$modules/link-check"
+done
 mkdir -p "$out/WingsController"
 ditto "$package" "$out/WingsController"
 echo "$out/WingsController"

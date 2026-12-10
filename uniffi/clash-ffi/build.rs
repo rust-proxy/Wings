@@ -1,20 +1,10 @@
 fn main() {
     let target_os = std::env::var("CARGO_CFG_TARGET_OS").unwrap();
-    if target_os == "ios" {
+    if target_os == "ios" && std::env::var("CARGO_CFG_TARGET_ABI").as_deref() == Ok("sim") {
         cc::Build::new()
             .cpp(true)
             .file("src/cronet_ios.cc")
             .compile("cronet_ios");
-        for framework in [
-            "CoreGraphics",
-            "CoreTelephony",
-            "CoreText",
-            "Network",
-            "UniformTypeIdentifiers",
-        ] {
-            println!("cargo::rustc-link-lib=framework={framework}");
-        }
-        println!("cargo::rustc-link-lib=resolv");
         println!("cargo::rerun-if-changed=src/cronet_ios.cc");
     } else if target_os == "android" {
         println!("cargo::rustc-link-arg-cdylib=-Wl,--build-id=sha1");

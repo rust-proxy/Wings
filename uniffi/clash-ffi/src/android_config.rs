@@ -9,7 +9,7 @@ use clash_lib::{
         RuntimeConfig,
         config::{BindAddress, Controller},
         def::{Config as ConfigDef, DNSMode, Port},
-        internal::config::TunConfig,
+        internal::config::{TunConfig, TunDnsHijack},
         listener::{CommonInboundOpts, InboundOpts},
     },
 };
@@ -148,6 +148,8 @@ fn configure_inbounds(
             so_mark: None,
             route_table: 0,
             dns_hijack: true,
+            dns_interception: TunDnsHijack::Udp53,
+            ..Default::default()
         };
     } else {
         eyre::ensure!(
