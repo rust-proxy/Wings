@@ -3,7 +3,7 @@ name: Desktop
 on:
   pull_request:
     branches: [main]
-    paths: &desktop-paths
+    paths:
       - 'desktop/**'
       - 'ios/**'
       - 'shared/**'
@@ -18,16 +18,14 @@ on:
       - 'buildSrc/**'
       - 'app/src/main/ic_launcher-playstore.png'
       - '.github/workflows/desktop.yml'
-  push:
-    branches: [main]
-    paths: *desktop-paths
+  workflow_call:
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: desktop-${{ github.ref }}
+  group: ${{ github.workflow }}-desktop-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -35,7 +33,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
+        include:
+          - os: windows-latest
+            format: msi
+          - os: macos-latest
+            format: dmg
+          - os: ubuntu-latest
+            format: deb
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7.0.1
@@ -59,8 +63,6 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: Wings-${{ runner.os }}-${{ runner.arch }}
-          path: |
-            desktop/build/compose/binaries/main/msi/*.msi
-            desktop/build/compose/binaries/main/dmg/*.dmg
-            desktop/build/compose/binaries/main/deb/*.deb
+          path: desktop/build/compose/binaries/main/${{ matrix.format }}/*.${{ matrix.format }}
           if-no-files-found: error
+          overwrite: true

@@ -10,6 +10,8 @@ Wings 的正式包名为 `rs.wings.android`，调试包名为 `rs.wings.android.
 
 ## 桌面端
 
+从[发布页](https://github.com/rust-proxy/Wings/releases)下载 Windows MSI、macOS DMG 或 Linux DEB 安装包。
+
 在「配置」页选择本地 Clash YAML，在「设置 → 代理模式」选择 HTTP / SOCKS 或 TUN。回到「总览」，点击电源按钮启动或停止代理。总览显示累计下载、上传、活跃连接数和内存占用。在「代理」页可以切换节点和测速。
 
 - **HTTP / SOCKS** 是默认模式。启动后，将需要代理的应用指向「总览」中的监听地址。内核按配置文件所在目录解析相对路径。如果配置没有定义入站、入站提供者或 TUN，默认监听 `127.0.0.1:7890`。关闭窗口会停止此内核。

@@ -39,6 +39,7 @@ def prepare(metadata_file, destination, version, changelog):
         source = metadata_file.parent / element["outputFile"]
         target = destination / f"wings-{version}-{abi}.apk"
         shutil.copyfile(source, target)
+        shutil.copyfile(target, destination / f"clash-android-{version}-{abi}.apk")
         with target.open("rb") as apk:
             digest = hashlib.file_digest(apk, "sha256").hexdigest()
         manifest["assets"][abi] = {"file": target.name, "size": target.stat().st_size, "sha256": digest}
