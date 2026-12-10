@@ -1,17 +1,16 @@
+use crate::CoreInstance;
 use crate::{
     EyreError,
     android_config::{AndroidConfig, ProfileOverride, build_config},
 };
-use clash_lib::{config::def::Config as ConfigDef, shutdown as clash_shutdown, start};
+use clash_lib::config::def::Config as ConfigDef;
 use std::{net::SocketAddr, path::PathBuf, sync::Arc};
-use tokio_util::sync::CancellationToken;
 use tracing::{error, info};
 
 #[derive(uniffi::Object)]
 pub struct ClashInstance {
     mixed_port: u16,
-    cancel_token: CancellationToken,
-    stopped: CancellationToken,
+    core: CoreInstance,
 }
 
 #[uniffi::export(async_runtime = "tokio")]
@@ -22,13 +21,14 @@ impl ClashInstance {
     }
 
     pub async fn await_stopped(&self) {
-        self.stopped.cancelled().await;
+        if let Err(error) = self.core.await_stopped().await {
+            error!("clash-rs exited: {error}");
+        }
     }
 
     /// Shut down clash-rs and cancel the background task
     pub fn shutdown(&self) {
-        self.cancel_token.cancel();
-        clash_shutdown();
+        self.core.shutdown();
         info!("clash-rs shutdown");
     }
 }
@@ -62,35 +62,10 @@ pub(crate) async fn start_android_core(
     )?;
     info!(config_path, tun_fd = ?over.tun_fd, "Starting Android core");
 
-    let cancel_token = CancellationToken::new();
-    let token = cancel_token.clone();
-    let stopped = CancellationToken::new();
-    let completion = stopped.clone().drop_guard();
-    tokio::spawn(async move {
-        let _completion = completion;
-        let (log_tx, _) = tokio::sync::broadcast::channel(100);
-        info!("Starting clash-rs");
-        // Android owns config loading and applies TUN/DNS overrides above.
-        // Do not let the controller reload the unmodified profile implicitly.
-        let start_result = start(config, work_dir, None, log_tx, token.child_token());
-        tokio::select! {
-            result = start_result => {
-                if let Err(err) = result {
-                    error!("clash-rs start error: {:#}", eyre::eyre!(err));
-                }
-            }
-            _ = token.cancelled() => {
-                info!("clash-rs cancelled");
-            }
-        }
-        info!("Quitting clash-rs");
-    });
-
     Ok((
         Arc::new(ClashInstance {
             mixed_port,
-            cancel_token,
-            stopped,
+            core: CoreInstance::start(config, work_dir),
         }),
         tcp_dns,
     ))

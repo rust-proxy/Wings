@@ -1,7 +1,7 @@
 [workspace]
 
 members = [
-    "clash-android-ffi",
+    "clash-ffi",
     "uniffi-bindgen",
     "desktop-core",
     "wings-controller",
@@ -44,7 +44,7 @@ panic = "unwind"
 strip = "none"
 debug = "none"
 
-[profile.release.package.clash-android-ffi]
+[profile.release.package.clash-ffi]
 debug = "line-tables-only"
 
 [profile.release.package.clash-lib]

@@ -1,9 +1,9 @@
 use anyhow::{Context, Result, bail, ensure};
+use clash_ffi::CoreInstance;
 use clash_lib::config::{InternalConfig, config::Controller, safe_paths::SafePaths};
 use network_interface::{NetworkInterface, NetworkInterfaceConfig};
 use serde_json::{Value, json};
 use std::{io::BufRead, path::Path, time::Duration};
-use tokio_util::sync::CancellationToken;
 
 pub const DEVICE: &str = if cfg!(target_os = "macos") {
     "utun198"
@@ -224,25 +224,15 @@ pub async fn worker(endpoint: String) -> Result<()> {
         clash_lib::app::net::get_outbound_interface().context("No TUN uplink available")?;
     #[cfg(target_os = "linux")]
     let mut policy_installed = false;
-    let stop = CancellationToken::new();
-    let closed = stop.clone();
+    let core = CoreInstance::start(cfg, cwd.to_string_lossy().into_owned());
+    let closed = core.clone();
     std::thread::spawn(move || {
         let _ = std::io::stdin().lock().read_line(&mut String::new());
-        closed.cancel();
+        closed.shutdown();
     });
-    let (logs, _) = tokio::sync::broadcast::channel(16);
     let client = wings_controller::HttpController::worker(endpoint.clone());
-    let core = clash_lib::start(
-        cfg,
-        cwd.to_string_lossy().into_owned(),
-        None,
-        logs,
-        stop.clone(),
-    );
-    tokio::pin!(core);
     tokio::select! {
-        result = &mut core => result?,
-        _ = stop.cancelled() => (),
+        result = core.await_stopped() => result?,
         result = async {
             tokio::time::timeout(Duration::from_secs(30), async {
                 loop {
@@ -261,7 +251,11 @@ pub async fn worker(endpoint: String) -> Result<()> {
                 tokio::time::sleep(Duration::from_secs(2)).await;
                 if !routes_ready()? { bail!("TUN routes disappeared"); }
             }
-        } => return result,
+        } => {
+            core.shutdown();
+            core.await_stopped().await?;
+            return result;
+        }
     }
     Ok(())
 }

@@ -1006,7 +1006,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e0921b3876b3a1df8a1c9f912e7f94342458022c2e84288015893d83c4d62a79"
 
 [[package]]
-name = "clash-android-ffi"
+name = "clash-ffi"
 version = "0.1.0"
 dependencies = [
  "async-compat",
@@ -1014,6 +1014,7 @@ dependencies = [
  "clash-lib",
  "color-eyre",
  "eyre",
+ "futures-util",
  "hex",
  "hyper-rustls",
  "ipnet",
@@ -9449,6 +9450,7 @@ name = "wings-desktop-core"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "clash-ffi",
  "clash-lib",
  "network-interface",
  "route_manager",

@@ -8,26 +8,71 @@ mkdir -p "$out"
 stage=$(mktemp -d "$out/stage.XXXXXX")
 trap 'rm -rf "$stage"' EXIT
 package="$stage/WingsController"
-mkdir -p "$stage/headers" "$package/Sources/WingsController"
+mkdir -p "$stage/headers" "$package/Sources/WingsController" "$package/Sources/WingsCore"
 target_dir=$(cargo metadata --locked --no-deps --format-version=1 | python3 -c 'import json,sys; print(json.load(sys.stdin)["target_directory"])')
 export IPHONEOS_DEPLOYMENT_TARGET=15.0
+export RUSTC_BOOTSTRAP=1
 for target in aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios; do
-    cargo rustc --locked --release -p wings-controller --target "$target" --lib --crate-type staticlib
+    # Rust reports the system frameworks and libraries needed by the final Swift executable.
+    if ! cargo rustc --locked --release -p clash-ffi --target "$target" --lib --crate-type staticlib \
+            -- --print native-static-libs >"$stage/$target.log" 2>&1; then
+        cat "$stage/$target.log" >&2
+        exit 1
+    fi
 done
-archive=libwings_controller.a
+archive=libclash_android_ffi.a
 device="$target_dir/aarch64-apple-ios/release/$archive"
 cargo run --locked -p uniffi-bindgen -- generate "$device" --language swift --no-format --metadata-no-deps --out-dir "$stage"
 cp "$stage/WingsController.swift" "$package/Sources/WingsController/"
-cp "$stage/WingsControllerFFI.h" "$stage/headers/"
-cp "$stage/WingsControllerFFI.modulemap" "$stage/headers/module.modulemap"
+cp "$stage/WingsCore.swift" "$package/Sources/WingsCore/"
+cp "$stage/WingsControllerFFI.h" "$stage/WingsCoreFFI.h" "$stage/headers/"
+python3 - "$stage" <<'PY'
+from pathlib import Path
+import shlex
+import sys
+
+stage = Path(sys.argv[1])
+links = set()
+for log in stage.glob("*.log"):
+    flags = next(line.split("native-static-libs:", 1)[1] for line in log.read_text().splitlines()
+                 if "native-static-libs:" in line)
+    args = iter(shlex.split(flags))
+    for flag in args:
+        if flag == "-framework":
+            links.add(f'link framework "{next(args)}"')
+        elif flag.startswith("-l"):
+            links.add(f'link "{flag[2:]}"')
+module = (stage / "WingsControllerFFI.modulemap").read_text()
+directives = ['header "WingsCoreFFI.h"', *sorted(links), "export *"]
+(stage / "headers/module.modulemap").write_text(module.replace("export *", "\n    ".join(directives)))
+PY
 xcrun lipo -create "$target_dir/aarch64-apple-ios-sim/release/$archive" "$target_dir/x86_64-apple-ios/release/$archive" -output "$stage/$archive"
 xcodebuild -create-xcframework -library "$device" -headers "$stage/headers" \
     -library "$stage/$archive" -headers "$stage/headers" -output "$package/WingsControllerFFI.xcframework"
 cp ../ios/Package.swift "$package/"
-# Link the generated async wrapper and native archive under extension API restrictions.
-printf '%s\n' 'let _ = ClashController(socketPath: "/unused")' > "$stage/main.swift"
-xcrun --sdk iphoneos swiftc -sdk "$(xcrun --sdk iphoneos --show-sdk-path)" -target arm64-apple-ios15.0 \
-    -application-extension -I "$stage/headers" "$stage/WingsController.swift" "$stage/main.swift" "$device" -o "$stage/link-check"
+# Compile the two Swift modules independently, as SwiftPM does, and link them
+# against the single archive under Packet Tunnel extension restrictions.
+sdk=$(xcrun --sdk iphoneos --show-sdk-path)
+swiftc_ios() {
+    xcrun --sdk iphoneos swiftc -sdk "$sdk" -target arm64-apple-ios15.0 \
+        -application-extension -I "$stage/headers" -I "$stage" "$@"
+}
+for module in WingsController WingsCore; do
+    swiftc_ios -parse-as-library -module-name "$module" -emit-object -emit-module \
+        -emit-module-path "$stage/$module.swiftmodule" "$stage/$module.swift" -o "$stage/$module.o"
+done
+cat >"$stage/main.swift" <<'SWIFT'
+import WingsController
+import WingsCore
+
+let _ = ClashController(socketPath: "/unused")
+func checkLifecycle(profile: String, workDir: String) async throws {
+    let core = try await startClash(profile: profile, workDir: workDir)
+    core.shutdown()
+    try await core.awaitStopped()
+}
+SWIFT
+swiftc_ios "$stage/main.swift" "$stage/WingsController.o" "$stage/WingsCore.o" "$device" -o "$stage/link-check"
 mkdir -p "$out/WingsController"
 ditto "$package" "$out/WingsController"
 echo "$out/WingsController"

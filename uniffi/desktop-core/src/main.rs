@@ -9,6 +9,7 @@ mod platform;
 mod service;
 mod tunnel;
 use anyhow::{Context, Result};
+use clash_ffi::CoreInstance;
 use clash_lib::config::{
     config::{BindAddress, Controller},
     listener::{CommonInboundOpts, InboundOpts},
@@ -19,7 +20,6 @@ use std::{
     net::{Ipv4Addr, TcpListener},
     path::PathBuf,
 };
-use tokio_util::sync::CancellationToken;
 
 fn main() -> Result<()> {
     let arg = std::env::args_os()
@@ -102,21 +102,17 @@ async fn manual(profile: PathBuf) -> Result<()> {
         secret: Some(secret.clone()),
         ..Default::default()
     };
-    let stop = CancellationToken::new();
-    let on_close = stop.clone();
-    std::thread::spawn(move || {
-        let _ = io::stdin().lock().read_line(&mut String::new());
-        on_close.cancel();
-    });
     let session = serde_json::json!({
         "port": address.port(), "secret": secret, "endpoints": endpoints,
     });
     writeln!(io::stdout().lock(), "{session}")?;
-    let (logs, _) = tokio::sync::broadcast::channel(100);
     drop(probes);
-    tokio::select! {
-        result = clash_lib::start(config, directory.to_string_lossy().into_owned(), None, logs, stop.clone()) => result?,
-        _ = stop.cancelled() => (),
-    }
+    let core = CoreInstance::start(config, directory.to_string_lossy().into_owned());
+    let on_close = core.clone();
+    std::thread::spawn(move || {
+        let _ = io::stdin().lock().read_line(&mut String::new());
+        on_close.shutdown();
+    });
+    core.await_stopped().await?;
     Ok(())
 }

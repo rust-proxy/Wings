@@ -10,7 +10,7 @@ generate-bindings *cargo_args:
   (
     ndk_env=$(cargo ndk-env -t arm64-v8a --platform "$android_api")
     eval "$ndk_env"
-    cargo ndk -t arm64-v8a --platform "$android_api" -o "$bindings_libs" build "$@" -p clash-android-ffi \
+    cargo ndk -t arm64-v8a --platform "$android_api" -o "$bindings_libs" build "$@" -p clash-ffi \
       --config "target.aarch64-linux-android.rustflags=['-Lnative=$CARGO_NDK_SYSROOT_LIBS_PATH/$android_api','-Lnative=$CARGO_NDK_SYSROOT_LIBS_PATH']"
   )
   cargo run "$@" -p uniffi-bindgen generate \
@@ -36,6 +36,6 @@ test-emulator *args:
   import runpy
   runpy.run_path("traffic-test/emulator", run_name="__main__")
 
-# Build the local Swift package with device and simulator static libraries (macOS + Xcode).
+# Build the core and controller Swift package for iOS devices and simulators (macOS + Xcode).
 ios-controller:
   sh ios/build-controller.sh

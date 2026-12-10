@@ -73,9 +73,9 @@ TUN 模式读取最多 2 MiB 的 UTF-8 配置。请使用内联代理、代理�
 
 Android 入口 `:app` 负责 Compose 页面、ViewModel 生命周期、VPN 服务和 KernelSU，`:core` 封装 Rust 原生库和 UniFFI 绑定。Android 和 JVM 共用的配置列表读写、代理组选择与测速、VPN 会话状态、页面轮询及界面缩放算法位于 [shared/src/commonMain](shared/src/commonMain/)。两个目标运行同一套[业务回归测试](shared/src/commonTest/)。
 
-[共享 Rust 控制器](uniffi/wings-controller/) 实现 Clash 控制请求。Android 的 `just generate-bindings` 从 `libclash_android_ffi.so` 生成 `clash_android_ffi` 和 `wings_controller` 两个 Kotlin 命名空间。桌面 Gradle 构建会生成宿主 JVM 的绑定，并将对应的原生库和代理内核一起打包。
+Android、桌面和 iOS 共用 [clash-ffi 的内核生命周期 API](uniffi/clash-ffi/src/runtime.rs)。桌面普通代理和 TUN worker 直接调用 Rust API。Android 的 `just generate-bindings` 从 `libclash_android_ffi.so` 生成原有 Kotlin 绑定。[wings-controller](uniffi/wings-controller/) 负责节点切换、测速和统计等控制请求。
 
-在 macOS 上安装 Xcode，运行 `rustup target add aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios`，然后在仓库根目录执行 `just ios-controller`。它生成包含设备和模拟器静态库的本地 Swift 包 `build/ios/WingsController`。在 Xcode 中把该包的 `WingsController` 产品添加到 iOS 15+ 的 Packet Tunnel 扩展目标，即可 `import WingsController`，使用 `ClashController(socketPath:)` 连接扩展可访问的 Clash Unix socket。
+在 macOS 上安装 Xcode，运行 `rustup target add aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios`，然后在仓库根目录执行 `just ios-controller`。生成的 Swift 包 `build/ios/WingsController` 适用于 iOS 15+，包含设备和模拟器静态库。Packet Tunnel 扩展负责网络设置，可通过 `WingsCore` 的 `startClash(profile:workDir:)` 传入准备好的 Clash YAML 和可写工作目录，在返回的实例上调用 `shutdown()` 和 `awaitStopped()`。已有的 `WingsController` 产品继续提供 `ClashController(socketPath:)`，用于连接扩展可访问的 Clash Unix socket。
 
 构建 Android APK 需要 JDK 25、Android SDK 和指定版本的 NDK。SDK 与 NDK 版本分别记录在 [Android 构建配置](app/build.gradle.kts) 和 [Gradle 属性](gradle.properties) 中。
 

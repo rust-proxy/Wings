@@ -8,6 +8,7 @@ on:
       - 'ios/**'
       - 'shared/**'
       - 'uniffi/desktop-core/**'
+      - 'uniffi/clash-ffi/**'
       - 'uniffi/wings-controller/**'
       - 'uniffi/uniffi-bindgen/**'
       - 'uniffi/Cargo.*'
@@ -50,7 +51,7 @@ jobs:
       - name: Build and test the desktop distribution
         shell: bash
         run: ./gradlew --configure-on-demand :desktop:test :desktop:packageDistributionForCurrentOS
-      - name: Build and link the iOS controller package
+      - name: Build and link the iOS core and controller
         if: runner.os == 'macOS'
         run: |
           rustup target add aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios
