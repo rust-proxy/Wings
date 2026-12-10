@@ -50,7 +50,8 @@ tasks.processResources {
 }
 
 val workspace = rootProject.layout.projectDirectory.dir("uniffi")
-val executable = if (System.getProperty("os.name").startsWith("Windows")) "wings-desktop-core.exe" else "wings-desktop-core"
+val isWindows = System.getProperty("os.name").startsWith("Windows")
+val executable = if (isWindows) "wings-desktop-core.exe" else "wings-desktop-core"
 val cargoTarget = CargoWorkspace.targetDirectory(providers, workspace)
 val controllerLibrary = cargoTarget.map { it.resolve("release/${System.mapLibraryName("wings_controller")}") }
 val coreBinary = cargoTarget.map { it.resolve("release/$executable") }
@@ -120,7 +121,7 @@ val prepareMsiResources by tasks.registering {
 }
 
 tasks.withType<AbstractJPackageTask>().configureEach {
-	if (targetFormat == TargetFormat.Msi) {
+	if (isWindows && targetFormat == TargetFormat.Msi) {
 		inputs.files(prepareMsiResources)
 		freeArgs.addAll("--resource-dir", msiResources.get().asFile.absolutePath)
 	}
