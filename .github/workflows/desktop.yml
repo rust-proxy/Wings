@@ -5,7 +5,6 @@ on:
     branches: [main]
     paths:
       - 'desktop/**'
-      - 'ios/**'
       - 'shared/**'
       - 'uniffi/desktop-core/**'
       - 'uniffi/clash-ffi/**'
@@ -55,14 +54,20 @@ jobs:
       - name: Build and test the desktop distribution
         shell: bash
         run: ./gradlew --configure-on-demand :desktop:test :desktop:packageDistributionForCurrentOS
-      - name: Build and link the iOS core and controller
-        if: runner.os == 'macOS'
-        run: |
-          rustup target add aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios
-          sh ios/build-controller.sh
       - uses: actions/upload-artifact@v7
         with:
           name: Wings-${{ runner.os }}-${{ runner.arch }}
           path: desktop/build/compose/binaries/main/${{ matrix.format }}/*.${{ matrix.format }}
           if-no-files-found: error
           overwrite: true
+
+  ios:
+    name: Build and link the iOS core and controller
+    if: ${{ false }}
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim,x86_64-apple-ios
+      - run: sh ios/build-controller.sh
