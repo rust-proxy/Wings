@@ -46,11 +46,7 @@ TUN 模式读取最多 2 MiB 的 UTF-8 配置。请使用内联代理、代理�
 
 桌面 TUN 的流量回归在隔离环境中运行。Linux 在构建应用目录后运行 `sudo python3 desktop/src/test/tun/linux.py /绝对路径/wings-desktop-core`；追加打包的 `Wings/bin/Wings` 路径可以同时验证两次窗口关闭，需要可用的 X11 显示和 Python 的 `python-xlib`。Windows 在一次性虚拟机中安装 MSI 和服务后，以绑定的普通用户运行 `desktop/src/test/tun/windows.ps1`。两个脚本检查双栈 TCP 回显、节点切换以及停止前后的网络状态。
 
-按 [qemu-test 的配置说明](https://github.com/rust-proxy/qemu-test#来宾配置与统一入口) 登记来宾后，Windows MSI 升级测试默认使用 `windows-x64` profile（可通过 `--guest` 覆盖），用于验证同版本、不同 `ProductCode` 的 MSI 升级过程中旧产品卸载与快捷方式状态，并在输出目录生成 `result.json` 与 `session.json`。从 Wings 根目录执行：
-
-```bash
-uv run --no-project --with-requirements desktop/src/test/windows/requirements.txt python desktop/src/test/windows/msi_upgrade.py old.msi new.msi
-```
+Windows MSI 同版本升级回归在独立的 QEMU 差分盘中运行，检查旧版本替换和快捷方式。来宾配置、测试命令和验收条件见 [Wings QEMU 测试指南](.github/docs/qemu/README.md)。
 
 ## Android VPN 快速上手
 
