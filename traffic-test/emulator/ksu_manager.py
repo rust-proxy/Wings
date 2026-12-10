@@ -2,15 +2,10 @@
 
 import re
 import time
-import xml.etree.ElementTree as ET
+
+from clash_ui import read_window
 
 MANAGER = "me.weishu.kernelsu"
-
-
-def screen(shell):
-    path = "/data/local/tmp/ksu-profile.xml"
-    shell("uiautomator", "dump", path)
-    return ET.fromstring(shell("cat", path))
 
 
 def find(tree, text):
@@ -31,7 +26,7 @@ def authorize(device, apk, package, abi):
     shell("am", "start", "-W", "-n", f"{MANAGER}/.ui.MainActivity")
     deadline = time.monotonic() + 90
     while time.monotonic() < deadline:
-        tree = screen(shell)
+        tree = read_window(shell)
         if find(tree, "Working") is not None:
             tap(shell, find(tree, "Superuser"))
             break
@@ -41,7 +36,7 @@ def authorize(device, apk, package, abi):
     # The pinned manager exposes search results to accessibility even when its
     # Superuser list is missing from the tree. Select the package by its label.
     while time.monotonic() < deadline:
-        tree = screen(shell)
+        tree = read_window(shell)
         if find(tree, "App Profile") is not None:
             if find(tree, package) is None:
                 raise RuntimeError("Unexpected package on the KernelSU grant screen")

@@ -10,19 +10,28 @@ def center(node):
     return (left + right) // 2, (top + bottom) // 2
 
 
+def read_window(shell):
+    path = "/data/local/tmp/clash-matrix-window.xml"
+    for attempt in range(5):
+        if attempt:
+            time.sleep(0.4)
+        shell("rm", "-f", path)
+        try:
+            message = shell("uiautomator", "dump", path)
+            if "dumped to" in message:
+                return ET.fromstring(shell("cat", path))
+        except (RuntimeError, ET.ParseError) as error:
+            message = str(error)
+    raise RuntimeError(f"UI Automator could not read the window after 5 attempts: {message or 'no dump output'}")
+
+
 class ClashUi:
     def __init__(self, shell, package):
         self.shell = shell
         self.package = package
 
     def screen(self):
-        path = "/data/local/tmp/clash-matrix-window.xml"
-        for _ in range(3):
-            message = self.shell("uiautomator", "dump", path)
-            if "dumped to" in message:
-                return ET.fromstring(self.shell("cat", path))
-            time.sleep(0.4)
-        raise RuntimeError(f"UI Automator could not read the window: {message}")
+        return read_window(self.shell)
 
     def find(self, screen, title):
         return next((n for n in screen.iter("node") if n.get("package") == self.package
