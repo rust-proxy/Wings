@@ -80,7 +80,7 @@ func checkLifecycle(profile: String, workDir: String) async throws {
     try await core.awaitStopped()
 }
 SWIFT
-swiftc_ios "$stage/main.swift" "$stage/WingsController.o" "$stage/WingsCore.o" "$device" \
+swiftc_ios -v -L "$sdk/usr/lib" "$stage/main.swift" "$stage/WingsController.o" "$stage/WingsCore.o" "$device" \
     @"$stage/native-libraries.rsp" -o "$stage/link-check"
 mkdir -p "$out/WingsController"
 ditto "$package" "$out/WingsController"

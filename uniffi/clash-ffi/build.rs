@@ -14,7 +14,8 @@ fn main() {
         ] {
             println!("cargo::rustc-link-lib=framework={framework}");
         }
-        println!("cargo::rustc-link-lib=resolv");
+        // Cronet imports the res_9_* API exported by this iOS SDK stub.
+        println!("cargo::rustc-link-lib=resolv.9");
         println!("cargo::rerun-if-changed=src/cronet_ios.cc");
     } else if target_os == "android" {
         println!("cargo::rustc-link-arg-cdylib=-Wl,--build-id=sha1");
