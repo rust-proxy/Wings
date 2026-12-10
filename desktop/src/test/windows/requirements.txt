@@ -1,0 +1,1 @@
+qemu-test @ git+https://github.com/rust-proxy/qemu-test.git@d3e3a86a1683e13ceb057dc938d82ad5bdf24291
