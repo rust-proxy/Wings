@@ -6,7 +6,9 @@ Wings 是基于 clash-rs 的 Android 和桌面代理客户端。Android 7.0（AP
 
 按设备架构选择 `arm64-v8a`、`armeabi-v7a` 或 `x86_64` 的 APK，也可以安装包含三种架构的通用包。[下载 APK](https://github.com/rust-proxy/Wings/releases)
 
-Wings 的正式包名为 `rs.wings.android`，调试包名为 `rs.wings.android.dev`。原 Clash Android 用户需要手动安装 Wings，两款应用可以共存。请在旧应用仍可用时，通过文件或 LocalSend 将配置导入 Wings，或在 Wings 中重新添加订阅。
+Wings 的正式包名为 `rs.wings.android`，调试包名为 `rs.wings.android.dev`。原 Clash Android 用户可以保留旧应用，另外安装 Wings。
+
+在同一台手机上通过 LocalSend 迁移配置，两个应用都需要安装包含同机传输修复的版本，并连接 Wi-Fi 或以太网。在 Wings 的「配置 → 添加配置」中选择「从 LocalSend 接收」，切到 Clash Android，在配置菜单中点「分享」并选择 Wings，再切回 Wings 确认接收。仍在使用未经修复的旧版时，可以通过同一局域网中的第二台设备中转，也可以在 Wings 中导入原 YAML 文件或重新添加订阅。
 
 ## 桌面端
 

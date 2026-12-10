@@ -193,7 +193,7 @@
     <string name="profile_compatibility_note">Some mihomo options have limited support in clash-rs. Verify your mihomo profile before using it.</string>
     <string name="lan_send">Share</string>
     <string name="lan_receive">Receive via LocalSend</string>
-    <string name="lan_waiting">Select this device in LocalSend on the other device.</string>
+    <string name="lan_waiting">Choose this app on the sending device, then return here to accept.</string>
     <string name="lan_receiving">Receiving and validating profile…</string>
     <string name="lan_discovering">Finding nearby devices…</string>
     <string name="lan_accept">Accept and import</string>

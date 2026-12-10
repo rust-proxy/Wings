@@ -192,7 +192,7 @@
     <string name="profile_compatibility_note">clash-rs 对部分 mihomo 配置项的支持有限。使用 mihomo 配置时，建议先验证配置。</string>
     <string name="lan_send">分享</string>
     <string name="lan_receive">从 LocalSend 接收</string>
-    <string name="lan_waiting">请在另一台设备的 LocalSend 中选择本机。</string>
+    <string name="lan_waiting">请在发送端选择本应用，再回到这里确认接收。</string>
     <string name="lan_receiving">正在接收并校验配置…</string>
     <string name="lan_discovering">正在查找附近设备…</string>
     <string name="lan_accept">接收并导入</string>

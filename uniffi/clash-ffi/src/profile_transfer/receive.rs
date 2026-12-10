@@ -77,7 +77,11 @@ impl TransferSession {
     ) -> Result<Option<TransferEvent>, TransferError> {
         match event {
             ServerEventV2::Register { ip, info }
-                if self.on_lan(&ip.to_string()) && info.protocol == HTTPS =>
+                if self.on_lan(&ip.to_string())
+                    && info.protocol == HTTPS
+                    && !info
+                        .fingerprint
+                        .eq_ignore_ascii_case(&self.info.fingerprint) =>
             {
                 self.discovery
                     .observe_inbound(DiscoveredDevice {
@@ -100,6 +104,7 @@ impl TransferSession {
                 ip,
                 files,
                 info,
+                cert_fingerprint,
                 session_id,
                 decision_tx,
                 ..
@@ -107,6 +112,9 @@ impl TransferSession {
                 let mut pending = self.pending.lock().unwrap();
                 if self.receive_path.is_some()
                     && self.on_lan(&ip.to_string())
+                    && !cert_fingerprint
+                        .as_deref()
+                        .is_some_and(|fp| fp.eq_ignore_ascii_case(&self.info.fingerprint))
                     && pending.is_none()
                     && let Some(offer) = Offer::parse(&files)
                 {

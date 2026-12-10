@@ -20,6 +20,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -30,6 +31,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import rs.wings.android.R
 import rs.wings.android.model.Profile
 import rs.wings.android.model.ProfileType
@@ -54,6 +58,7 @@ internal fun rememberProfileTransfer(
 ): (Profile?) -> Unit {
 	val context = LocalContext.current
 	val owner = LocalLifecycleOwner.current
+	val scope = rememberCoroutineScope()
 	var pending by rememberSaveable { mutableStateOf<LanPermission?>(null) }
 	val permission =
 		rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -68,12 +73,27 @@ internal fun rememberProfileTransfer(
 			}
 		}
 	DisposableEffect(owner, transfer) {
+		var backgroundTimeout: Job? = null
 		val observer =
 			LifecycleEventObserver { _, event ->
-				if (event == Lifecycle.Event.ON_STOP) transfer.close()
+				when (event) {
+					Lifecycle.Event.ON_STOP -> {
+						if (transfer.state != null) {
+							backgroundTimeout =
+								scope.launch {
+									// Allow switching apps on one phone to send or accept the offer.
+									delay(120_000)
+									transfer.close()
+								}
+						}
+					}
+					Lifecycle.Event.ON_START -> backgroundTimeout?.cancel()
+					else -> Unit
+				}
 			}
 		owner.lifecycle.addObserver(observer)
 		onDispose {
+			backgroundTimeout?.cancel()
 			owner.lifecycle.removeObserver(observer)
 			transfer.close()
 		}

@@ -241,7 +241,16 @@ impl TransferSession {
     }
 
     pub async fn announce(&self) {
-        self.discovery.announce().await;
+        // If another app owns the default port, register with it directly as well.
+        let register_local = async {
+            if self.port() != PORT {
+                let _ = self
+                    .discovery
+                    .discover(&self.network.addr().to_string(), PORT, HTTPS)
+                    .await;
+            }
+        };
+        tokio::join!(self.discovery.announce(), register_local);
     }
 
     pub async fn find_peer(&self, address: String, port: u16) -> Result<(), TransferError> {
@@ -279,10 +288,7 @@ impl TransferSession {
 impl TransferSession {
     fn on_lan(&self, host: &str) -> bool {
         host.parse::<Ipv4Addr>().is_ok_and(|ip| {
-            self.network.contains(&ip)
-                && ip != self.network.addr()
-                && !ip.is_multicast()
-                && !ip.is_unspecified()
+            self.network.contains(&ip) && !ip.is_multicast() && !ip.is_unspecified()
         })
     }
 }
