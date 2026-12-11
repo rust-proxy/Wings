@@ -28,6 +28,7 @@ This file applies to the entire repository. Before you start, read the [contribu
 - Prioritize Android string resources for user-facing text. Maintain consistency across languages.
 - Refresh UI data based on the page lifecycle and service state. Prevent background polling, duplicate tasks, or writing stale state after cancellation.
 - Retain cancellation semantics in coroutine error handling. Do not swallow `CancellationException`.
+- Run Android subscription imports and updates through [downloadSubscription](app/src/main/java/rs/wings/android/viewmodel/ProfileViewModel.kt) on `Dispatchers.IO`. UniFFI polls the Rust future on the calling coroutine's thread. Android's TLS verifier may fetch certificate revocation lists there, triggering `NetworkOnMainThreadException` on the UI thread. Keep certificate and revocation checks enabled.
 - Verify permissions, service lifecycle, file descriptor ownership, and cleanup when modifying VPN/TUN. Keep the last working configuration when an import or subscription update fails.
 - Do not manually edit generated UniFFI Kotlin code. Run `just generate-bindings` after every Rust change to ensure synchronization.
 - Do not commit build artifacts, local SDK paths, signing files, or credentials. Do not write sensitive data to logs, docs, or commit messages.
@@ -54,6 +55,7 @@ Run the checks that cover your change from the repository root.
 - Use `./gradlew` on Unix. If `justfile` binding generation fails on Windows due to shell issues, run commands individually in `uniffi/`. Do not treat these as Rust compilation errors.
 - If generated bindings are missing, regenerate them in this checkout before diagnosing Kotlin compilation errors. Do not rely on stale bindings from other checkouts.
 - Use appropriate targets for Rust Android/Unix capabilities. Windows host checks cannot replace Android verification.
+- For subscription download changes, run [SubscriptionUpdateTest](app/src/androidTest/java/rs/wings/android/SubscriptionUpdateTest.kt) on Android. Its loopback HTTP tests check threading and file replacement but skip TLS. Also import an authorized HTTPS subscription through the UI, update it manually, and verify the saved configuration. Keep the URL and contents out of logs and test fixtures.
 - Select meaningful tests for behavioral changes and bug fixes. Perform content and diff checks only for documentation.
 - Distinguish between source analysis, successful compilation, unit tests, device testing, and CI results. VPN behavior, interaction, and performance require device evidence.
 - Report specific reasons and gaps if verification is incomplete. Do not report unrun checks as passed.
