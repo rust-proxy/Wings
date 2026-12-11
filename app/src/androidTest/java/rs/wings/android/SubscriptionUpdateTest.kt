@@ -1,6 +1,7 @@
 package rs.wings.android
 
 import android.net.Uri
+import android.os.Looper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.Dispatchers
@@ -20,6 +21,9 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import rs.wings.android.viewmodel.ProfileDownload
 import rs.wings.android.viewmodel.ProfileViewModel
+import rs.wings.android.viewmodel.downloadSubscription
+import uniffi.clash_android_ffi.DownloadProgress
+import uniffi.clash_android_ffi.DownloadProgressCallback
 import uniffi.clash_android_ffi.EyreException
 import uniffi.clash_android_ffi.SubscriptionUpdate
 import uniffi.clash_android_ffi.formatEyreError
@@ -27,6 +31,7 @@ import uniffi.clash_android_ffi.updateSubscription
 import java.io.File
 import java.net.InetAddress
 import java.net.ServerSocket
+import java.util.concurrent.atomic.AtomicReference
 
 @RunWith(AndroidJUnit4::class)
 class SubscriptionUpdateTest {
@@ -77,6 +82,26 @@ class SubscriptionUpdateTest {
 						.forEach { vm.deleteProfile(app, it) }
 				}
 			}
+		}
+
+	@Test
+	fun subscriptionStartedOnMainPollsNativeDownloadOffMain() =
+		runBlocking {
+			// UniFFI invokes the progress callback on the thread polling the download future.
+			val firstCallback = AtomicReference<Thread>()
+			val progress =
+				object : DownloadProgressCallback {
+					override fun onProgress(progress: DownloadProgress) {
+						firstCallback.compareAndSet(null, Thread.currentThread())
+					}
+				}
+			serve(updated) { url ->
+				withContext(Dispatchers.Main) {
+					downloadSubscription(url, profile.path, null, null, progress)
+				}
+			}
+			assertTrue(checkNotNull(firstCallback.get()) !== Looper.getMainLooper().thread)
+			assertProfile(updated)
 		}
 
 	@Test

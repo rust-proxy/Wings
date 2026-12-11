@@ -52,6 +52,18 @@ private class InvalidProfile(
 	message: String,
 ) : Exception(message)
 
+internal suspend fun downloadSubscription(
+	url: String,
+	outputPath: String,
+	userAgent: String?,
+	proxyUrl: String?,
+	progress: DownloadProgressCallback,
+): SubscriptionUpdate =
+	withContext(Dispatchers.IO) {
+		// UniFFI polls on the caller's thread. Android's TLS verifier may fetch revocation lists.
+		updateSubscription(url, outputPath, userAgent, proxyUrl, progress)
+	}
+
 sealed interface Verification {
 	data object Idle : Verification
 
@@ -372,7 +384,7 @@ class ProfileViewModel(
 	) {
 		launchDownload(null, R.string.profile_remote_add_failed) { progress ->
 			withNewProfileFile(context) { file ->
-				val result = updateSubscription(url, file.path, userAgent, proxyUrl ?: vpnSession.value.localProxyUrl, progress)
+				val result = downloadSubscription(url, file.path, userAgent, proxyUrl ?: vpnSession.value.localProxyUrl, progress)
 				val size =
 					when (result) {
 						is SubscriptionUpdate.Updated -> result.fileSize.toLong()
@@ -409,7 +421,7 @@ class ProfileViewModel(
 		}
 		launchDownload(profile.id, R.string.profile_remote_update_failed) { progress ->
 			val result =
-				updateSubscription(
+				downloadSubscription(
 					url,
 					profile.filePath,
 					userAgent ?: profile.userAgent,
