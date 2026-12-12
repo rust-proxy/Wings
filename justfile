@@ -2,33 +2,32 @@
 [script('sh')]
 generate-bindings *cargo_args:
   set -eu
-  android_api=$(sed -n 's/^clashMinSdk=//p' gradle.properties | tr -d '\r')
+  android_api=$(sed -n 's/^wingsMinSdk=//p' gradle.properties | tr -d '\r')
   test -n "$android_api"
-  cd uniffi
+  cd rust
   bindings_libs=$(mktemp -d)
   trap 'rm -rf "$bindings_libs"' EXIT
   (
     ndk_env=$(cargo ndk-env -t arm64-v8a --platform "$android_api")
     eval "$ndk_env"
-    cargo ndk -t arm64-v8a --platform "$android_api" -o "$bindings_libs" build "$@" -p clash-ffi \
+    cargo ndk -t arm64-v8a --platform "$android_api" -o "$bindings_libs" build "$@" -p wings-core \
       --config "target.aarch64-linux-android.rustflags=['-Lnative=$CARGO_NDK_SYSROOT_LIBS_PATH/$android_api','-Lnative=$CARGO_NDK_SYSROOT_LIBS_PATH']"
   )
-  cargo run "$@" -p uniffi-bindgen generate \
-    --library "$bindings_libs/arm64-v8a/libclash_android_ffi.so" \
+  cargo run "$@" -p wings-bindgen generate \
+    --library "$bindings_libs/arm64-v8a/libwings_core.so" \
     --config android-bindings.toml --language kotlin \
-    --out-dir ../core/src/main/java
-  rm -f ../core/src/main/java/uniffi/profile_transfer/profile_transfer.kt
+    --out-dir ../android-bindings/src/main/java
 
 build:
   ./gradlew assembleDebug
 
 # Build the standalone KernelSU ZIP for all supported ABIs.
 module:
-  ./gradlew :app:packageKernelSuModule
+  ./gradlew :android-app:packageKernelSuModule
 
 # Build an arm64-only debug APK for a physical phone.
 phone:
-  ./gradlew -PphoneArm64=true :app:assembleDebug
+  ./gradlew -PphoneArm64=true :android-app:assembleDebug
 
 [positional-arguments]
 [script("uv", "run", "--no-project", "python")]

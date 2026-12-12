@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-cd "$(dirname "$0")/../uniffi"
+cd "$(dirname "$0")/../rust"
 command -v xcodebuild >/dev/null || { echo "Building the iOS XCFramework requires Xcode." >&2; exit 1; }
 out="$(cd .. && pwd)/build/ios"
 mkdir -p "$out"
@@ -15,15 +15,15 @@ export RUSTC_BOOTSTRAP=1
 for target in aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios; do
     # Rust reports the system frameworks and libraries needed by the final Swift executable.
     # CI forces Cargo color on; an ANSI reset would become part of the last library name.
-    if ! cargo rustc --color never --locked --release -p clash-ffi --target "$target" --lib --crate-type staticlib \
+    if ! cargo rustc --color never --locked --release -p wings-core --target "$target" --lib --crate-type staticlib \
             -- --print native-static-libs >"$stage/$target.log" 2>&1; then
         cat "$stage/$target.log" >&2
         exit 1
     fi
 done
-archive=libclash_android_ffi.a
+archive=libwings_core.a
 device="$target_dir/aarch64-apple-ios/release/$archive"
-cargo run --locked -p uniffi-bindgen -- generate "$device" --language swift --no-format --metadata-no-deps --out-dir "$stage"
+cargo run --locked -p wings-bindgen -- generate "$device" --language swift --no-format --metadata-no-deps --out-dir "$stage"
 cp "$stage/WingsController.swift" "$package/Sources/WingsController/"
 cp "$stage/WingsCore.swift" "$package/Sources/WingsCore/"
 cp "$stage/WingsControllerFFI.h" "$stage/WingsCoreFFI.h" "$stage/headers/"

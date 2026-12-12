@@ -12,11 +12,11 @@ kotlin {
 		namespace = "rs.wings.shared"
 		compileSdk {
 			version =
-				release(providers.gradleProperty("clashCompileSdk").get().toInt()) {
-					minorApiLevel = providers.gradleProperty("clashCompileSdkMinor").get().toInt()
+				release(providers.gradleProperty("wingsCompileSdk").get().toInt()) {
+					minorApiLevel = providers.gradleProperty("wingsCompileSdkMinor").get().toInt()
 				}
 		}
-		minSdk = providers.gradleProperty("clashMinSdk").get().toInt()
+		minSdk = providers.gradleProperty("wingsMinSdk").get().toInt()
 		withHostTest {}
 	}
 

@@ -19,7 +19,7 @@ allprojects {
 		google()
 		mavenCentral()
 		// Android component of `rustls-platform-verifier`, published by the
-		// rustls project on the `maven-archive` branch (see app/build.gradle.kts).
+		// rustls project on the `maven-archive` branch (see android-app/build.gradle.kts).
 		maven {
 			url = uri("https://github.com/rustls/rustls-platform-verifier/raw/maven-archive/android-release-support/maven/")
 			content {

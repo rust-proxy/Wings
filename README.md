@@ -49,12 +49,12 @@ TUN 模式读取最多 2 MiB 的 UTF-8 配置。请使用内联代理、代理�
 
 | 命令 | 用途 |
 | --- | --- |
-| `./gradlew --configure-on-demand :desktop:run` | 启动 Compose 桌面窗口 |
-| `./gradlew --configure-on-demand :desktop:test` | 使用随应用构建的 clash-rs 运行本地回环测试 |
-| `./gradlew --configure-on-demand :desktop:createDistributable` | 生成自带 JVM 和代理内核的应用目录 |
-| `./gradlew --configure-on-demand :desktop:packageDistributionForCurrentOS` | 在目标系统上构建 Windows MSI、macOS DMG 或 Linux DEB |
+| `./gradlew --configure-on-demand :desktop-app:run` | 启动 Compose 桌面窗口 |
+| `./gradlew --configure-on-demand :desktop-app:test` | 使用随应用构建的 clash-rs 运行本地回环测试 |
+| `./gradlew --configure-on-demand :desktop-app:createDistributable` | 生成自带 JVM 和代理内核的应用目录 |
+| `./gradlew --configure-on-demand :desktop-app:packageDistributionForCurrentOS` | 在目标系统上构建 Windows MSI、macOS DMG 或 Linux DEB |
 
-桌面 TUN 的流量回归在隔离环境中运行。Linux 在构建应用目录后运行 `sudo python3 desktop/src/test/tun/linux.py /绝对路径/wings-desktop-core`；追加打包的 `Wings/bin/Wings` 路径可以同时验证两次窗口关闭，需要可用的 X11 显示和 Python 的 `python-xlib`。Windows 在一次性虚拟机中安装 MSI 和服务后，以绑定的普通用户运行 `desktop/src/test/tun/windows.ps1`。两个脚本检查双栈 TCP 回显、节点切换以及停止前后的网络状态。
+桌面 TUN 的流量回归在隔离环境中运行。Linux 在构建应用目录后运行 `sudo python3 desktop-app/src/test/tun/linux.py /绝对路径/wings-desktop-core`；追加打包的 `Wings/bin/Wings` 路径可以同时验证两次窗口关闭，需要可用的 X11 显示和 Python 的 `python-xlib`。Windows 在一次性虚拟机中安装 MSI 和服务后，以绑定的普通用户运行 `desktop-app/src/test/tun/windows.ps1`。两个脚本检查双栈 TCP 回显、节点切换以及停止前后的网络状态。
 
 Windows x64 的 MSI 升级、配置解析和无窗口 TUN 回归分别使用独立的 QEMU 差分盘。来宾配置、测试命令和验收条件见 [Wings QEMU 测试指南](.github/docs/qemu/README.md)。
 
@@ -89,13 +89,13 @@ Windows x64 的 MSI 升级、配置解析和无窗口 TUN 回归分别使用独�
 
 ## 开发
 
-Android 入口 `:app` 负责 Compose 页面、ViewModel 生命周期、VPN 服务和 KernelSU，`:core` 封装 Rust 原生库和 UniFFI 绑定。Android 和 JVM 共用的配置列表读写、代理组选择与测速、VPN 会话状态、页面轮询及界面缩放算法位于 [shared/src/commonMain](shared/src/commonMain/)。两个目标运行同一套[业务回归测试](shared/src/commonTest/)。
+Android 入口 `:android-app` 负责 Compose 页面、ViewModel 生命周期、VPN 服务和 KernelSU，`:android-bindings` 封装 Rust 原生库和 UniFFI 绑定。Android 和 JVM 共用的配置列表读写、代理组选择与测速、VPN 会话状态、页面轮询及界面缩放算法位于 [shared/src/commonMain](shared/src/commonMain/)。两个目标运行同一套[业务回归测试](shared/src/commonTest/)。
 
-Android、桌面和 iOS 共用 [clash-ffi 的内核生命周期 API](uniffi/clash-ffi/src/runtime.rs)。桌面普通代理和 TUN worker 直接调用 Rust API。Android 的 `just generate-bindings` 从 `libclash_android_ffi.so` 生成原有 Kotlin 绑定。[wings-controller](uniffi/wings-controller/) 负责节点切换、测速和统计等控制请求。
+Android、桌面和 iOS 共用 [wings-core 的内核生命周期 API](rust/wings-core/src/runtime.rs)。桌面普通代理和 TUN worker 直接调用 Rust API。Android 的 `just generate-bindings` 从 `libwings_core.so` 生成 Kotlin 绑定。[wings-controller](rust/wings-controller/) 负责节点切换、测速和统计等控制请求。
 
 在 macOS 上安装 Xcode，运行 `rustup target add aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios`，然后在仓库根目录执行 `just ios-controller`。生成的 Swift 包 `build/ios/WingsController` 适用于 iOS 15+，包含设备和模拟器静态库。Packet Tunnel 扩展负责网络设置，可通过 `WingsCore` 的 `startClash(profile:workDir:)` 传入准备好的 Clash YAML 和可写工作目录，在返回的实例上调用 `shutdown()` 和 `awaitStopped()`。已有的 `WingsController` 产品继续提供 `ClashController(socketPath:)`，用于连接扩展可访问的 Clash Unix socket。
 
-构建 Android APK 需要 JDK 25、Android SDK 和指定版本的 NDK。SDK 与 NDK 版本分别记录在 [Android 构建配置](app/build.gradle.kts) 和 [Gradle 属性](gradle.properties) 中。
+构建 Android APK 需要 JDK 25、Android SDK 和指定版本的 NDK。SDK 与 NDK 版本分别记录在 [Android 构建配置](android-app/build.gradle.kts) 和 [Gradle 属性](gradle.properties) 中。
 
 为 Rust 安装 `aarch64-linux-android`、`armv7-linux-androideabi` 和 `x86_64-linux-android` 三个目标，并准备 `cargo-ndk`、`just` 和 Node.js 22.12+（含 npm）。生成绑定还需要 `sh`。
 
@@ -105,7 +105,7 @@ Android、桌面和 iOS 共用 [clash-ffi 的内核生命周期 API](uniffi/clas
 | `./gradlew --configure-on-demand :shared:jvmTest` | 只用 JDK 25 运行共享业务测试，无需安装 Android SDK 或 Rust 工具链 |
 | `./gradlew :shared:jvmTest :shared:testAndroidHostTest` | 在开发机上运行共享层的 JVM 和 Android 宿主测试 |
 | `just phone` | 构建仅含 `arm64-v8a` 的 Debug APK |
-| `just build` | 构建三架构 Debug APK（Windows 可用 `.\gradlew.bat :app:assembleDebug`） |
+| `just build` | 构建三架构 Debug APK（Windows 可用 `.\gradlew.bat :android-app:assembleDebug`） |
 | `just module` | 生成三架构模块包 `build/kernelsu/wings-tproxy.zip` |
 
 生成绑定、构建 APK 和打包 KernelSU 模块时，Rust 产物都会写入 Cargo 配置的 target 目录。可在 `.cargo/config.toml` 中设置 `build.target-dir`，或通过环境变量 `CARGO_TARGET_DIR` 临时覆盖。

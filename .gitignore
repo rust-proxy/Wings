@@ -44,7 +44,7 @@ replay_pid*
 local.properties
 signing.properties
 google-services.json
-uniffi/.vscode/settings.json
+rust/.vscode/settings.json
 .claude/
 .claude/settings.local.json
 .reasonix

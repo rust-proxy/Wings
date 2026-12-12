@@ -4,18 +4,14 @@ on:
   pull_request:
     branches: [main]
     paths:
-      - 'desktop/**'
+      - 'desktop-app/**'
       - 'shared/**'
-      - 'uniffi/desktop-core/**'
-      - 'uniffi/clash-ffi/**'
-      - 'uniffi/wings-controller/**'
-      - 'uniffi/uniffi-bindgen/**'
-      - 'uniffi/Cargo.*'
+      - 'rust/**'
       - 'gradle/**'
       - 'gradle.properties'
       - '*.gradle.kts'
       - 'buildSrc/**'
-      - 'app/src/main/ic_launcher-playstore.png'
+      - 'android-app/src/main/ic_launcher-playstore.png'
       - '.github/workflows/desktop.yml'
   workflow_call:
   workflow_dispatch:
@@ -53,11 +49,11 @@ jobs:
         run: git config --global core.longpaths true
       - name: Build and test the desktop distribution
         shell: bash
-        run: ./gradlew --configure-on-demand :desktop:test :desktop:packageDistributionForCurrentOS
+        run: ./gradlew --configure-on-demand :desktop-app:test :desktop-app:packageDistributionForCurrentOS
       - uses: actions/upload-artifact@v7
         with:
           name: Wings-${{ runner.os }}-${{ runner.arch }}
-          path: desktop/build/compose/binaries/main/${{ matrix.format }}/*.${{ matrix.format }}
+          path: desktop-app/build/compose/binaries/main/${{ matrix.format }}/*.${{ matrix.format }}
           if-no-files-found: error
           overwrite: true
 

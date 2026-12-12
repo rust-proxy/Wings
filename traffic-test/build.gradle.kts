@@ -8,8 +8,8 @@ android {
 	namespace = "rs.wings.traffictest"
 	compileSdk {
 		version =
-			release(providers.gradleProperty("clashCompileSdk").get().toInt()) {
-				minorApiLevel = providers.gradleProperty("clashCompileSdkMinor").get().toInt()
+			release(providers.gradleProperty("wingsCompileSdk").get().toInt()) {
+				minorApiLevel = providers.gradleProperty("wingsCompileSdkMinor").get().toInt()
 			}
 	}
 	buildToolsVersion = rootProject.extra["buildToolsVersion"] as String

@@ -23,10 +23,10 @@ uv run --locked pytest guest -s --target windows-x64 --previous old.msi --curren
 | 参数 | 验证内容 |
 | --- | --- |
 | `-k upgrade` | 安装旧包后覆盖安装新包。确认旧注册项消失、新注册项和启动器存在，公共桌面和开始菜单快捷方式指向新启动器。仅此用例需要 `--previous`。 |
-| `-k manual` | 安装新包，确认控制库存在，使用随包内核解析普通代理配置并拒绝无效订阅。实际 HTTP 回环转发由仓库根目录的 `./gradlew --configure-on-demand :desktop:test` 验证。 |
+| `-k manual` | 安装新包，确认控制库存在，使用随包内核解析普通代理配置并拒绝无效订阅。实际 HTTP 回环转发由仓库根目录的 `./gradlew --configure-on-demand :desktop-app:test` 验证。 |
 | `-k tun` | 在 QGA 服务账号下安装后台服务，无窗口验证 UDP 和 TCP DNS 查询、IPv4 和 IPv6 TCP 回显、活跃连接查询、会话与 PID、节点切换、停止后的路由和 DNS 恢复，最后卸载服务。 |
 
-普通用户的窗口退出和重开需单独验证。在隔离的 Windows 桌面安装 MSI 并为测试用户安装 TUN 服务，关闭所有 Wings 窗口，然后以该用户运行 [windows.ps1](../../../desktop/src/test/tun/windows.ps1)，不传 `-Headless`。
+普通用户的窗口退出和重开需单独验证。在隔离的 Windows 桌面安装 MSI 并为测试用户安装 TUN 服务，关闭所有 Wings 窗口，然后以该用户运行 [windows.ps1](../../../desktop-app/src/test/tun/windows.ps1)，不传 `-Headless`。
 
 ## 结果检查
 

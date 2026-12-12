@@ -8,7 +8,7 @@ from qemu_test import open_guest, profile
 from qemu_test.evidence import digest
 
 DEFAULT_TIMEOUT = 1200
-DESKTOP = Path(__file__).resolve().parents[2] / "desktop"
+DESKTOP = Path(__file__).resolve().parents[2] / "desktop-app"
 SCRIPTS = {
     "upgrade": {"check.ps1": DESKTOP / "src/test/windows/msi-upgrade.ps1"},
     "manual": {"check.ps1": Path(__file__).with_name("manual.ps1")},

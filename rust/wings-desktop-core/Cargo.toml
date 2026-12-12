@@ -1,0 +1,25 @@
+[package]
+name = "wings-desktop-core"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[dependencies]
+wings-core = { path = "../wings-core", default-features = false }
+clash-lib = { workspace = true, features = ["redir"] }
+anyhow = "1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "process", "net", "io-util", "time", "signal"] }
+tokio-util = "0.7"
+uuid = { version = "1", features = ["v4"] }
+serde_json = "1"
+serde = { version = "1", features = ["derive"] }
+yaml_serde = "0.10"
+wings-controller = { path = "../wings-controller" }
+network-interface = "2"
+
+[target.'cfg(not(target_os = "linux"))'.dependencies]
+route_manager = "0.2.18"
+
+[target.'cfg(windows)'.dependencies]
+windows-service = "0.8"
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Authorization", "Win32_Storage_FileSystem", "Win32_System_Pipes", "Win32_System_Threading"] }

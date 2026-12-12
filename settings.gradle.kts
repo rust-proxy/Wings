@@ -16,8 +16,8 @@ plugins {
 }
 
 rootProject.name = "Wings"
-include(":app")
-include(":core")
+include(":android-app")
+include(":android-bindings")
 include(":shared")
-include(":desktop")
+include(":desktop-app")
 include(":traffic-test")

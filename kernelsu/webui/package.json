@@ -1,5 +1,5 @@
 {
-  "name": "clash-tproxy-webui",
+  "name": "wings-tproxy-webui",
   "private": true,
   "type": "module",
   "scripts": { "build": "vite build" },

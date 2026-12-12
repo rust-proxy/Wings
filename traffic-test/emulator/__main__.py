@@ -178,7 +178,7 @@ def echo_server(directory, family, address):
 
 def prepare(device):
     abi = device.shell("getprop", "ro.product.cpu.abi")
-    device.install(ROOT / "app/build/outputs/apk/debug/app-debug.apk", "--abi", abi)
+    device.install(ROOT / "android-app/build/outputs/apk/debug/android-app-debug.apk", "--abi", abi)
     # Only the read-only AVD overlay is changed. Preserve the pre-authorized app UID.
     device.shell("pm", "clear", CLASH)
     device.shell("pm", "grant", CLASH, "android.permission.POST_NOTIFICATIONS")
@@ -376,10 +376,10 @@ def main():
     env.pop("ANDROID_SPLIT_ABI_ENABLE", None)
     try:
         if not args.prebuilt:
-            if not (ROOT / "core/src/main/java/uniffi/clash_android_ffi/clash_android_ffi.kt").is_file():
+            if not (ROOT / "android-bindings/src/main/java/uniffi/wings_core/wings_core.kt").is_file():
                 subprocess.run(["just", "generate-bindings", "--locked"], cwd=ROOT, env=env, check=True)
-            subprocess.run([ROOT / ("gradlew.bat" if os.name == "nt" else "gradlew"), ":app:assembleDebug",
-                            ":app:packageKernelSuModule", ":traffic-test:assembleDebug", ":traffic-test:assembleDebugAndroidTest"],
+            subprocess.run([ROOT / ("gradlew.bat" if os.name == "nt" else "gradlew"), ":android-app:assembleDebug",
+                            ":android-app:packageKernelSuModule", ":traffic-test:assembleDebug", ":traffic-test:assembleDebugAndroidTest"],
                            cwd=ROOT, env=env, check=True)
         with ExitStack() as stack:
             logs = {family: stack.enter_context(echo_server(directory, family, address))

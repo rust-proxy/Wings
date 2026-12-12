@@ -67,14 +67,14 @@ jobs:
 
       - name: Setup Android SDK and NDK
         run: |
-          sdk=$(sed -n 's/^clashCompileSdk=//p' gradle.properties)
-          minor=$(sed -n 's/^clashCompileSdkMinor=//p' gradle.properties)
-          platform="android-${sdk:?Missing clashCompileSdk}.${minor:?Missing clashCompileSdkMinor}"
+          sdk=$(sed -n 's/^wingsCompileSdk=//p' gradle.properties)
+          minor=$(sed -n 's/^wingsCompileSdkMinor=//p' gradle.properties)
+          platform="android-${sdk:?Missing wingsCompileSdk}.${minor:?Missing wingsCompileSdkMinor}"
           if [[ ! -f "$ANDROID_HOME/platforms/$platform/android.jar" ]]; then
             sdkmanager "platforms;$platform"
           fi
-          revision=$(sed -n 's/^clashNdkVersion=//p' gradle.properties)
-          : "${revision:?Missing clashNdkVersion in gradle.properties}"
+          revision=$(sed -n 's/^wingsNdkVersion=//p' gradle.properties)
+          : "${revision:?Missing wingsNdkVersion in gradle.properties}"
           ndk="$ANDROID_HOME/ndk/$revision"
           if [[ ! -f "$ndk/source.properties" ]]; then
             sdkmanager "ndk;$revision"
@@ -92,9 +92,9 @@ jobs:
         uses: actions/cache/restore@v6.1.0
         with:
           path: ${{ env.SCCACHE_DIR }}
-          key: android-sccache-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.cachekey }}-${{ hashFiles('uniffi/Cargo.lock', 'kernelsu/Cargo.lock') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: android-sccache-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.cachekey }}-${{ hashFiles('rust/Cargo.lock', 'kernelsu/Cargo.lock') }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            android-sccache-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.cachekey }}-${{ hashFiles('uniffi/Cargo.lock', 'kernelsu/Cargo.lock') }}-
+            android-sccache-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.cachekey }}-${{ hashFiles('rust/Cargo.lock', 'kernelsu/Cargo.lock') }}-
             android-sccache-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.cachekey }}-
 
       - name: Build Rust workspaces with a shared Cargo target directory
@@ -103,14 +103,14 @@ jobs:
       - name: Identify binding generator inputs
         id: generator
         run: |
-          echo "sources=$(git rev-parse HEAD:uniffi)" >> "$GITHUB_OUTPUT"
+          echo "sources=$(git rev-parse HEAD:rust)" >> "$GITHUB_OUTPUT"
           echo "cargo-ndk=$(cargo ndk --version)" >> "$GITHUB_OUTPUT"
 
       - name: Cache generated Kotlin bindings
         id: bindings
         uses: actions/cache@v6.1.0
         with:
-          path: core/src/main/java/uniffi
+          path: android-bindings/src/main/java/uniffi
           key: bindings-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.cachekey }}-${{ steps.generator.outputs.cargo-ndk }}-${{ steps.generator.outputs.sources }}-${{ hashFiles('.cargo/**', 'justfile', 'gradle.properties', '.github/workflows/ci.yml') }}
 
       - name: Generate Rust bindings
@@ -135,12 +135,12 @@ jobs:
           fi
 
       - name: Run Kotlin tests
-        run: ./gradlew --build-cache :shared:allTests :app:testDebugUnitTest
+        run: ./gradlew --build-cache :shared:allTests :android-app:testDebugUnitTest
 
       - name: Build emulator test packages
         if: "!startsWith(github.ref, 'refs/tags/')"
         run: |
-          ./gradlew --build-cache :app:assembleDebug :app:packageKernelSuModule :traffic-test:assembleDebug :traffic-test:assembleDebugAndroidTest
+          ./gradlew --build-cache :android-app:assembleDebug :android-app:packageKernelSuModule :traffic-test:assembleDebug :traffic-test:assembleDebugAndroidTest
 
       - name: Pass test packages to the emulator
         if: "!startsWith(github.ref, 'refs/tags/')"
@@ -148,7 +148,7 @@ jobs:
         with:
           name: emulator-packages
           path: |
-            app/build/outputs/apk/debug/app-debug.apk
+            android-app/build/outputs/apk/debug/android-app-debug.apk
             build/kernelsu/wings-tproxy.zip
             traffic-test/build/outputs/apk/debug/traffic-test-debug.apk
             traffic-test/build/outputs/apk/androidTest/debug/traffic-test-debug-androidTest.apk
@@ -167,16 +167,16 @@ jobs:
           ANDROID_SPLIT_ABI_UNIVERSAL_APK: true
           FIREBASE_RELEASE_JSON: ${{ secrets.FIREBASE_RELEASE_GOOGLE_SERVICES_JSON }}
         run: |
-          rm -rf app/build/outputs/apk
+          rm -rf android-app/build/outputs/apk
           : "${FIREBASE_RELEASE_JSON:?Set FIREBASE_RELEASE_GOOGLE_SERVICES_JSON to the production Android app configuration}"
-          mkdir -p app/src/release
-          printf '%s' "$FIREBASE_RELEASE_JSON" > app/src/release/google-services.json
-          ./gradlew --build-cache -PuploadFirebaseMapping=true app:assembleRelease :app:packageKernelSuModule
+          mkdir -p android-app/src/release
+          printf '%s' "$FIREBASE_RELEASE_JSON" > android-app/src/release/google-services.json
+          ./gradlew --build-cache -PuploadFirebaseMapping=true :android-app:assembleRelease :android-app:packageKernelSuModule
 
-          ./gradlew :app:generateCrashlyticsSymbolFileRelease
+          ./gradlew :android-app:generateCrashlyticsSymbolFileRelease
           # Check the actual APK against the unstripped Cargo outputs before uploading symbols.
           bash .github/verify-native-symbols.sh release
-          ./gradlew :app:uploadCrashlyticsSymbolFileRelease
+          ./gradlew :android-app:uploadCrashlyticsSymbolFileRelease
 
       - name: Show local compiler cache statistics
         run: sccache --show-stats
@@ -194,8 +194,8 @@ jobs:
         with:
           name: crash-symbols-${{ github.sha }}-${{ github.run_attempt }}
           path: |
-            core/build/rustJniLibs/android/*/libclash_android_ffi.so
-            app/build/outputs/mapping/release/mapping.txt
+            android-bindings/build/rustJniLibs/android/*/libwings_core.so
+            android-app/build/outputs/mapping/release/mapping.txt
             build/native-symbols-release.txt
           if-no-files-found: error
 
@@ -244,7 +244,7 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          python3 .github/prepare-update.py app/build/outputs/apk/release/output-metadata.json output "$VERSION" CHANGELOG.md
+          python3 .github/prepare-update.py android-app/build/outputs/apk/release/output-metadata.json output "$VERSION" CHANGELOG.md
           cp build/kernelsu/wings-tproxy.zip output/
 
       - name: Stage files for publication

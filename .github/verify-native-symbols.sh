@@ -2,7 +2,7 @@
 set -euo pipefail
 variant=${1:?build variant}
 readelf=( "${ANDROID_NDK_HOME:?}"/toolchains/llvm/prebuilt/*/bin/llvm-readelf* )
-apks=( app/build/outputs/apk/"$variant"/*-universal-"$variant"*.apk )
+apks=( android-app/build/outputs/apk/"$variant"/*-universal-"$variant"*.apk )
 [[ ${#apks[@]} == 1 && -f "${apks[0]}" ]] || { echo "Expected one universal APK" >&2; exit 1; }
 work=$(mktemp -d)
 trap 'rm -f "$work/packed.so"; rmdir "$work"' EXIT
@@ -20,15 +20,15 @@ verify_lib() {
   [[ "$sections" == *".debug_line "* ]] || { echo "Missing line tables for $abi" >&2; exit 1; }
   packed_sections=$("${readelf[0]}" -SW "$work/packed.so")
   [[ "$packed_sections" != *".debug_line "* ]] || { echo "Unstripped library in APK for $abi" >&2; exit 1; }
-  generated=( app/build/crashlytics/"$variant"/nativeSymbols/*-"$id".sym )
+  generated=( android-app/build/crashlytics/"$variant"/nativeSymbols/*-"$id".sym )
   [[ ${#generated[@]} == 1 && -s "${generated[0]}" ]] || { echo "Missing or ambiguous Crashlytics symbol file for $abi ($id)" >&2; exit 1; }
   echo "$abi $lib $id" | tee -a "$manifest"
 }
 for abi in arm64-v8a armeabi-v7a x86_64; do
-  verify_lib "$abi" libclash_android_ffi.so "core/build/rustJniLibs/android/$abi/libclash_android_ffi.so"
+  verify_lib "$abi" libwings_core.so "android-bindings/build/rustJniLibs/android/$abi/libwings_core.so"
   exports=$("${readelf[0]}" --dyn-syms --wide "$work/packed.so")
   for symbol in Java_rs_wings_android_Application_javaInit clash_android_tproxy_main \
-      uniffi_clash_android_ffi_fn_func_open_transfer uniffi_wings_controller_fn_method_clashcontroller_get_proxies; do
+      uniffi_wings_core_fn_func_open_transfer uniffi_wings_controller_fn_method_clashcontroller_get_proxies; do
     grep -w "$symbol" <<< "$exports" > /dev/null || { echo "Missing $symbol for $abi" >&2; exit 1; }
   done
 done
@@ -36,4 +36,4 @@ if unzip -Z1 "${apks[0]}" | grep -E '^lib/[^/]+/libprofile_transfer\.so$' > /dev
   echo "Unexpected standalone profile-transfer library in APK" >&2
   exit 1
 fi
-test -s "app/build/outputs/mapping/$variant/mapping.txt"
+test -s "android-app/build/outputs/mapping/$variant/mapping.txt"

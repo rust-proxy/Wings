@@ -1,0 +1,80 @@
+[workspace]
+
+members = [
+    "wings-core",
+    "wings-bindgen",
+    "wings-desktop-core",
+    "wings-controller",
+]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+
+[workspace.dependencies]
+uniffi = { version = "0.33.0", features = ["tokio"] }
+async-compat = "0.2.5"
+
+[workspace.dependencies.clash-lib]
+package = "clash-lib"
+branch = "andorid"
+git = "https://github.com/ibigbug/clash-rs.git"
+features = [
+    "tuic",
+    "naive-static",
+    "naive-download",
+    "shadowquic",
+    "shadowsocks",
+    "tun",
+    "tproxy",
+    "wireguard",
+    "tailscale",
+    "ssh",
+    "zero_copy",
+]
+default-features = false
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "unwind"
+strip = "none"
+debug = "none"
+
+[profile.release.package.wings-core]
+debug = "line-tables-only"
+
+[profile.release.package.clash-lib]
+debug = "line-tables-only"
+
+[profile.release-dbg]
+inherits = "release"
+strip = "none"
+
+[profile.detailed-release]
+inherits = "release"
+opt-level = 1
+lto = "thin"
+
+strip = "none"
+split-debuginfo = "off"
+panic = "unwind"
+
+incremental = true
+codegen-units = 256
+
+[profile.dev]
+opt-level = 1
+panic = "unwind"
+strip = "debuginfo"
+
+[profile.dev.package.backtrace]
+opt-level = 3
+
+[patch.crates-io]
+# The custom-runtime-builder branch supplies set_runtime_builder for Android.
+async-compat = { git = "https://github.com/element-hq/async-compat", rev = "5a27c8b290f1f1dcfc0c4ec22c464e38528aa591" }
+rustls = { git = "https://github.com/Watfaq/rustls.git", branch = "watfaq/0.23.46" }
+tokio-rustls = { git = "https://github.com/Watfaq/tokio-rustls.git", branch = "watfaq/0.26.4" }

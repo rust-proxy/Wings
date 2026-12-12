@@ -69,8 +69,8 @@ compose-destinations-ksp = { group = "io.github.raamcosta.compose-destinations",
 ktlint-compose-rules = { group = "io.nlopez.compose.rules", name = "ktlint", version.ref = "ktlint-compose" }
 
 # Android component of `rustls-platform-verifier`. Deliberately version-less:
-# app/build.gradle.kts pins it to the `rustls-platform-verifier-android` crate
-# version recorded in uniffi/Cargo.lock.
+# android-app/build.gradle.kts pins it to the `rustls-platform-verifier-android` crate
+# version recorded in rust/Cargo.lock.
 rustls-platform-verifier = { group = "org.rustls", name = "rustls-platform-verifier" }
 
 

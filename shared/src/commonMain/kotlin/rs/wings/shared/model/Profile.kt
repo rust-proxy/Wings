@@ -1,0 +1,49 @@
+package rs.wings.shared.model
+
+import kotlinx.serialization.Required
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlin.time.Clock
+import kotlin.uuid.Uuid
+
+enum class ProfileType {
+	LOCAL,
+	REMOTE,
+}
+
+@Serializable
+data class Profile(
+	@Required val id: String = Uuid.random().toString(),
+	val name: String,
+	val filePath: String,
+	@Required val createdAt: Long = Clock.System.now().toEpochMilliseconds(),
+	@Required val isActive: Boolean = false,
+	@Required val fileSize: Long = 0,
+	val type: ProfileType = ProfileType.LOCAL,
+	val url: String? = null,
+	val lastUpdated: Long? = null,
+	val autoUpdate: Boolean = false,
+	val userAgent: String? = null,
+	val proxyUrl: String? = null,
+)
+
+object ProfileListJson {
+	private val json =
+		Json {
+			ignoreUnknownKeys = true
+			encodeDefaults = true
+			explicitNulls = false
+		}
+
+	fun encode(profiles: List<Profile>): String = json.encodeToString(profiles)
+
+	fun decode(value: String): List<Profile> =
+		json.decodeFromString<List<Profile>>(value).map { profile ->
+			// Earlier versions treated blank optional strings as absent when loading.
+			profile.copy(
+				url = profile.url?.takeIf(String::isNotBlank),
+				userAgent = profile.userAgent?.takeIf(String::isNotBlank),
+				proxyUrl = profile.proxyUrl?.takeIf(String::isNotBlank),
+			)
+		}
+}

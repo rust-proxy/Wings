@@ -15,10 +15,12 @@ This file applies to the entire repository. Before you start, read the [contribu
 
 | Area | Where to work |
 | --- | --- |
-| Android UI and state | `app/` uses Kotlin, Jetpack Compose, Material 3, and Compose Destinations. Screens and reusable components live in `app/src/main/java/rs/wings/android/ui/`. ViewModels in `app/src/main/java/rs/wings/android/viewmodel/` own UI state and actions. |
-| Android VPN | `app/src/main/java/rs/wings/android/service/TunService.kt` manages the VPN service and TUN lifecycle. |
-| Native libraries and bindings | `core/` packages the Rust libraries and generated Kotlin bindings. `uniffi/clash-ffi/` integrates clash-rs, and `uniffi/uniffi-bindgen/` generates bindings. |
-| Shared logic and desktop | `shared/` contains logic used by Android and desktop. The desktop app lives in `desktop/`. See the [state and business logic guide](docs/state-and-business-boundaries.md). |
+| Android UI and state | `android-app/` uses Kotlin, Jetpack Compose, Material 3, and Compose Destinations. Screens and reusable components live in `android-app/src/main/java/rs/wings/android/ui/`. ViewModels in `android-app/src/main/java/rs/wings/android/viewmodel/` own UI state and actions. |
+| Android VPN | `android-app/src/main/java/rs/wings/android/service/TunService.kt` manages the VPN service and TUN lifecycle. |
+| Native libraries and bindings | `android-bindings/` packages the Rust libraries and generated Kotlin bindings. `rust/wings-bindgen/` generates bindings. |
+| Rust workspace | In `rust/`, each directory matches its Cargo package. `wings-core` integrates clash-rs, `wings-controller` exposes the control API, and `wings-desktop-core` runs the desktop proxy and TUN service. |
+| KernelSU | `kernelsu/` builds `wings-tproxy` and its WebUI. Preserve the installed protocol v1 launcher name `clash-tproxy` and entry point `clash_android_tproxy_main`. |
+| Shared logic and desktop | Keep cross-platform Kotlin code under `rs.wings.shared` in `shared/`. The desktop app lives in `desktop-app/`. See the [state and business logic guide](docs/state-and-business-boundaries.md). |
 | Build and CI | `gradle/libs.versions.toml` pins Android and Kotlin dependencies and plugins. The [justfile](justfile) defines local tasks. The [CI workflow](.github/workflows/ci.yml) defines build, test, and release steps. |
 
 ## Development conventions
@@ -28,7 +30,7 @@ This file applies to the entire repository. Before you start, read the [contribu
 - Prioritize Android string resources for user-facing text. Maintain consistency across languages.
 - Refresh UI data based on the page lifecycle and service state. Prevent background polling, duplicate tasks, or writing stale state after cancellation.
 - Retain cancellation semantics in coroutine error handling. Do not swallow `CancellationException`.
-- Run Android subscription imports and updates through [downloadSubscription](app/src/main/java/rs/wings/android/viewmodel/ProfileViewModel.kt) on `Dispatchers.IO`. UniFFI polls the Rust future on the calling coroutine's thread. Android's TLS verifier may fetch certificate revocation lists there, triggering `NetworkOnMainThreadException` on the UI thread. Keep certificate and revocation checks enabled.
+- Run Android subscription imports and updates through [downloadSubscription](android-app/src/main/java/rs/wings/android/viewmodel/ProfileViewModel.kt) on `Dispatchers.IO`. UniFFI polls the Rust future on the calling coroutine's thread. Android's TLS verifier may fetch certificate revocation lists there, triggering `NetworkOnMainThreadException` on the UI thread. Keep certificate and revocation checks enabled.
 - Verify permissions, service lifecycle, file descriptor ownership, and cleanup when modifying VPN/TUN. Keep the last working configuration when an import or subscription update fails.
 - Do not manually edit generated UniFFI Kotlin code. Run `just generate-bindings` after every Rust change to ensure synchronization.
 - Do not commit build artifacts, local SDK paths, signing files, or credentials. Do not write sensitive data to logs, docs, or commit messages.
@@ -46,16 +48,16 @@ Run the checks that cover your change from the repository root.
 | Purpose | Windows PowerShell command |
 | --- | --- |
 | Generate Rust/Kotlin bindings | `just generate-bindings` |
-| Build Debug APK | `.\gradlew.bat :app:assembleDebug` |
-| Local Android unit tests | `.\gradlew.bat :app:testDebugUnitTest` |
-| Kotlin lint check | `.\gradlew.bat :app:ktlintCheck` |
-| Rust format check | `cargo fmt --manifest-path uniffi/Cargo.toml --all -- --check` |
+| Build Debug APK | `.\gradlew.bat :android-app:assembleDebug` |
+| Local Android unit tests | `.\gradlew.bat :android-app:testDebugUnitTest` |
+| Kotlin lint check | `.\gradlew.bat :android-app:ktlintCheck` |
+| Rust format check | `cargo fmt --manifest-path rust/Cargo.toml --all -- --check` |
 | Check for whitespace errors | `git diff --check` |
 
-- Use `./gradlew` on Unix. If `justfile` binding generation fails on Windows due to shell issues, run commands individually in `uniffi/`. Do not treat these as Rust compilation errors.
+- Use `./gradlew` on Unix. If `justfile` binding generation fails on Windows due to shell issues, run commands individually in `rust/`. Do not treat these as Rust compilation errors.
 - If generated bindings are missing, regenerate them in this checkout before diagnosing Kotlin compilation errors. Do not rely on stale bindings from other checkouts.
 - Use appropriate targets for Rust Android/Unix capabilities. Windows host checks cannot replace Android verification.
-- For subscription download changes, run [SubscriptionUpdateTest](app/src/androidTest/java/rs/wings/android/SubscriptionUpdateTest.kt) on Android. Its loopback HTTP tests check threading and file replacement but skip TLS. Also import an authorized HTTPS subscription through the UI, update it manually, and verify the saved configuration. Keep the URL and contents out of logs and test fixtures.
+- For subscription download changes, run [SubscriptionUpdateTest](android-app/src/androidTest/java/rs/wings/android/SubscriptionUpdateTest.kt) on Android. Its loopback HTTP tests check threading and file replacement but skip TLS. Also import an authorized HTTPS subscription through the UI, update it manually, and verify the saved configuration. Keep the URL and contents out of logs and test fixtures.
 - Select meaningful tests for behavioral changes and bug fixes. Perform content and diff checks only for documentation.
 - Distinguish between source analysis, successful compilation, unit tests, device testing, and CI results. VPN behavior, interaction, and performance require device evidence.
 - Report specific reasons and gaps if verification is incomplete. Do not report unrun checks as passed.
@@ -63,13 +65,13 @@ Run the checks that cover your change from the repository root.
 
 ## Firebase activity and crashes
 
-The release app (`rs.wings.android`) is registered with Firebase project `clash-android-98bb7` and GA4. Place the `google-services.json` in `app/src/release/` and save the JSON text to the GitHub Actions secret `FIREBASE_RELEASE_GOOGLE_SERVICES_JSON`. Use a separate Firebase project for testing, placing configs in `app/src/debug/`. The debug package is `rs.wings.android.dev`. Local builds and PRs work without config. Release CI requires the production configuration.
+The release app (`rs.wings.android`) is registered with Firebase project `clash-android-98bb7` and GA4. Place the `google-services.json` in `android-app/src/release/` and save the JSON text to the GitHub Actions secret `FIREBASE_RELEASE_GOOGLE_SERVICES_JSON`. Use a separate Firebase project for testing, placing configs in `android-app/src/debug/`. The debug package is `rs.wings.android.dev`. Local builds and PRs work without config. Release CI requires the production configuration.
 
 Use GA4 foreground activity to measure daily active users. Run `adb shell setprop debug.firebase.analytics.app rs.wings.android.dev` and open the app to view events in Analytics DebugView. Run `adb shell setprop debug.firebase.analytics.app .none.` to finish. Crashlytics automatically collects unhandled exceptions and native crashes in the main process.
 
 The app recovers pending VPN process reports when the main process next starts, the UI returns to the foreground, or the service disconnects. Check Crashlytics Non-fatal for `origin_process=proxy`. `proxy_native_crash` identifies a native process crash confirmed by Android. `proxy_rust_panic` records evidence of a Rust panic. Android 11+ supports exit reasons. On Android 12 and later, the app can also attempt to retrieve a tombstone. Native signals without panic on Android 6–10 lack reliable reporting paths. Proxy reporting is excluded from Crashlytics fatal rates.
 
-Reports include version, ABI, time, and run ID. When provided by Android, fields like `native_frame_0` contain module, ELF Build ID, and relative PC. Libraries from APKs may show as `apk-embedded`. Use Build ID to locate symbols. CI checks the release APK's Build IDs across all four ABIs, uploads native symbols, and archives the unstripped libraries, Build ID manifest, and R8 mapping in `crash-symbols-<commit>-<attempt>`. To symbolize a frame offline, substitute its relative PC for the example address in `llvm-addr2line -C -f -i -e libclash_android_ffi.so 0x1234abcd`. The app retains raw tombstones briefly in private device storage excluded from backups. Reports do not contain full logs or configuration.
+Reports include version, ABI, time, and run ID. When provided by Android, fields like `native_frame_0` contain module, ELF Build ID, and relative PC. Libraries from APKs may show as `apk-embedded`. Use Build ID to locate symbols. CI checks the release APK's Build IDs across all four ABIs, uploads native symbols, and archives the unstripped libraries, Build ID manifest, and R8 mapping in `crash-symbols-<commit>-<attempt>`. To symbolize a frame offline, substitute its relative PC for the example address in `llvm-addr2line -C -f -i -e libwings_core.so 0x1234abcd`. The app retains raw tombstones briefly in private device storage excluded from backups. Reports do not contain full logs or configuration.
 
 ## AI-assisted commits
 
