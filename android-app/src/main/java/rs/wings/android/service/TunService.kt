@@ -28,6 +28,27 @@ internal fun applyVpnAppFilter(
 	return !allowed || applied > 0
 }
 
+internal fun VpnService.Builder.applyAppFilter(
+	packages: PackageManager,
+	allowed: Boolean,
+	apps: List<String>,
+): Boolean =
+	applyVpnAppFilter(allowed, apps) { app ->
+		try {
+			if (allowed) {
+				// Some Android builds accept missing names in addAllowedApplication.
+				// Resolve the package for this user before counting it as a VPN target.
+				packages.getPackageUid(app, 0)
+				addAllowedApplication(app)
+			} else {
+				addDisallowedApplication(app)
+			}
+			true
+		} catch (_: PackageManager.NameNotFoundException) {
+			false
+		}
+	}
+
 @SuppressLint("VpnServicePolicy")
 class TunService : VpnService() {
 	private val session = ProxyServiceSession(this, ::runSession)
@@ -73,17 +94,8 @@ class TunService : VpnService() {
 		val allowed = config.getString("mode") == "ALLOWED"
 		if (!allowed) builder.addDisallowedApplication(packageName)
 		val apps = config.getJSONArray("apps")
-		val valid =
-			applyVpnAppFilter(allowed, List(apps.length()) { apps.getString(it) }) { app ->
-				try {
-					if (allowed) builder.addAllowedApplication(app) else builder.addDisallowedApplication(app)
-					true
-				} catch (_: PackageManager.NameNotFoundException) {
-					// A selected app may have been uninstalled since the session was saved.
-					false
-				}
-			}
-		if (!valid) {
+		val names = List(apps.length()) { apps.getString(it) }
+		if (!builder.applyAppFilter(packageManager, allowed, names)) {
 			Toast.makeText(this, R.string.app_selector_allowlist_empty, Toast.LENGTH_LONG).show()
 			return
 		}
