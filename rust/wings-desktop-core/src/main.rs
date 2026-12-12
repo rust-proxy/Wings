@@ -73,20 +73,56 @@ fn check_profile(text: String, tun: bool, remote: bool) -> Result<()> {
             "Empty subscription"
         );
     }
-    if tun {
+    let config = if tun {
         anyhow::ensure!(text.len() <= 2 * 1024 * 1024, "TUN profile too large");
-        tunnel::config(&text, "wings-check")?;
+        tunnel::config(&text, "wings-check")?
     } else {
         clash_lib::Config::Str(text)
             .try_parse()
-            .map_err(|e| anyhow::anyhow!("Invalid Clash profile: {e}"))?;
-    }
+            .map_err(|e| anyhow::anyhow!("Invalid Clash profile: {e}"))?
+    };
+    wings_core::validate_proxy_groups(&config)?;
     Ok(())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn check_profile_resolves_static_group_dependencies_before_install() {
+        for tun in [false, true] {
+            for remote in [false, true] {
+                for (member, expected) in [
+                    ("MISSING", "not found"),
+                    ("Group", "circular"),
+                    ("", "no proxies"),
+                ] {
+                    let profile = format!(
+                        "proxy-groups: [{{name: Group, type: select, proxies: [{member}]}}]\nrules: [\"MATCH,Group\"]"
+                    );
+                    let err = check_profile(profile, tun, remote).unwrap_err();
+                    assert!(err.to_string().contains(expected), "{err}");
+                }
+                let nested = "proxy-groups:\n  - {name: Group, type: select, proxies: [Nested, REJECT]}\n  - {name: Nested, type: select, proxies: [DIRECT]}\nrules: [\"MATCH,Group\"]";
+                check_profile(nested.into(), tun, remote).unwrap();
+                let cycle = nested.replace("[DIRECT]", "[Group]");
+                assert!(check_profile(cycle, tun, remote).is_err());
+            }
+        }
+    }
+
+    #[test]
+    fn check_profile_distinguishes_providers_from_static_members() {
+        let dynamic = "proxy-providers:\n  sub: {type: file, path: ./sub.yaml}\nproxy-groups: [{name: Group, type: select, use: [sub]}]";
+        check_profile(dynamic.into(), false, true).unwrap();
+        for invalid in [
+            dynamic.replace("[sub]", "[unknown]"),
+            dynamic.replace("use:", "proxies:"),
+        ] {
+            assert!(check_profile(invalid, false, true).is_err());
+        }
+    }
 
     #[test]
     fn check_profile_reports_specific_tun_and_manual_errors() {

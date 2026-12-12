@@ -74,7 +74,8 @@ pub(crate) fn verify_subscription(path: &std::path::Path) -> Result<(), EyreErro
             || !def.hosts.is_empty(),
         "No usable Clash settings in subscription"
     );
-    Config::Def(def).try_parse()?;
+    let config = Config::Def(def).try_parse()?;
+    crate::validate_proxy_groups(&config)?;
     Ok(())
 }
 

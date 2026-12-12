@@ -238,7 +238,14 @@ mod tests {
             assert!(install(&path, status, headers, body).await.is_err());
             assert_eq!(std::fs::read(&path).unwrap(), original);
         }
-        for body in ["", "{}", "error: expired", "proxies: []", "rules: ["] {
+        for body in [
+            "",
+            "{}",
+            "error: expired",
+            "proxies: []",
+            "rules: [",
+            "proxy-groups: [{name: Group, type: select, proxies: [MISSING]}]",
+        ] {
             assert!(
                 matches!(
                     install(&path, 200, "", body).await.unwrap(),

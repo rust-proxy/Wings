@@ -1,4 +1,6 @@
+mod proxy_groups;
 mod runtime;
+pub use proxy_groups::validate_proxy_groups;
 pub use runtime::CoreInstance;
 
 #[cfg(not(target_os = "android"))]

@@ -190,6 +190,12 @@ class DesktopProfilesTest {
 				assertEquals(original, ProfileStore(dir).load().single())
 				assertEquals(good, file.readText())
 			}
+			body.set("proxy-groups: [{name: Group, type: select, proxies: [MISSING]}]\nrules: [\"MATCH,Group\"]")
+			for (tun in listOf(false, true)) {
+				assertFails { store.refresh(original.id, tun) }
+				assertEquals(original, ProfileStore(dir).load().single())
+				assertEquals(good, file.readText())
+			}
 			body.set(good + "\n#" + "x".repeat(2 * 1024 * 1024))
 			assertFails { store.refresh(original.id, true) }
 			body.set(good + "\n#" + "x".repeat(8 * 1024 * 1024))
