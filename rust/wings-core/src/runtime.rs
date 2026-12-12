@@ -20,12 +20,13 @@ impl CoreInstance {
         let stop = CancellationToken::new();
         let token = stop.clone();
         let task = tokio::spawn(async move {
-            let (logs, _) = broadcast::channel(100);
-            tokio::select! {
-                biased;
-                _ = token.cancelled() => Ok(()),
-                result = clash_lib::start(config, work_dir, None, logs, token.child_token()) => result,
+            if token.is_cancelled() {
+                return Ok(());
             }
+            let (logs, _) = broadcast::channel(100);
+            // The kernel consumes cancellation and stops its listeners before returning.
+            // Dropping the start future on cancellation would skip that cleanup.
+            clash_lib::start(config, work_dir, None, logs, token).await
         });
         let exit = async move {
             match task.await {
@@ -51,6 +52,46 @@ impl CoreInstance {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn stopped_kernel_releases_its_listener_before_restart() {
+        use std::net::{Ipv4Addr, TcpListener};
+        use tokio::time::{Duration, sleep, timeout};
+
+        let address = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
+            .unwrap()
+            .local_addr()
+            .unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        for _ in 0..2 {
+            let config = clash_lib::Config::Str(format!(
+                "mixed-port: {}\nbind-address: 127.0.0.1\nrules: [\"MATCH,DIRECT\"]\n",
+                address.port()
+            ))
+            .try_parse()
+            .unwrap();
+            let instance = CoreInstance::start(config, dir.path().to_string_lossy().into_owned());
+            timeout(Duration::from_secs(10), async {
+                loop {
+                    match TcpListener::bind(address) {
+                        Err(e) if e.kind() == std::io::ErrorKind::AddrInUse => break,
+                        Err(e) => panic!("cannot probe listener: {e}"),
+                        Ok(listener) => drop(listener),
+                    }
+                    sleep(Duration::from_millis(20)).await;
+                }
+            })
+            .await
+            .expect("kernel did not open the listener");
+
+            instance.shutdown();
+            timeout(Duration::from_secs(10), instance.await_stopped())
+                .await
+                .expect("kernel did not stop")
+                .unwrap();
+            TcpListener::bind(address).expect("listener still in use after await_stopped");
+        }
+    }
 
     #[tokio::test]
     async fn all_waiters_receive_kernel_startup_errors() {
