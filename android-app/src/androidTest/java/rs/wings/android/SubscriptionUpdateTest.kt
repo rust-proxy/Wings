@@ -75,6 +75,18 @@ class SubscriptionUpdateTest {
 					assertTrue(added[0].filePath != added[1].filePath)
 					assertArrayEquals(original, first.readBytes())
 					assertArrayEquals(updated, File(added[1].filePath).readBytes())
+
+					val before = vm.profiles.toList()
+					serve("error: expired".toByteArray()) { url ->
+						vm.updateRemoteProfile(app, added[1].copy(url = url))
+						withTimeout(10_000) {
+							while (vm.download is ProfileDownload.Running) delay(20)
+						}
+					}
+					assertEquals(ProfileDownload.Failed, vm.download)
+					assertEquals(before, vm.profiles.toList())
+					assertEquals(before, ProfileViewModel(app).profiles.toList())
+					assertArrayEquals(updated, File(added[1].filePath).readBytes())
 				} finally {
 					vm.profiles
 						.filter { it.id !in previous }

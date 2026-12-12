@@ -53,6 +53,31 @@ pub(crate) fn verify_config(config_path: &str) -> Result<String, EyreError> {
     Ok("config verified successfully".to_string())
 }
 
+pub(crate) fn verify_subscription(path: &std::path::Path) -> Result<(), EyreError> {
+    // Clash defaults also parse empty maps and unrelated YAML such as an API error.
+    // Check the supplied fields before the kernel adds its built-in proxies.
+    let def = ConfigDef::try_from(path.to_owned())?;
+    eyre::ensure!(
+        def.mixed_port.is_some()
+            || def.port.is_some()
+            || def.socks_port.is_some()
+            || def.redir_port.is_some()
+            || def.tproxy_port.is_some()
+            || def.listeners.as_ref().is_some_and(|v| !v.is_empty())
+            || def.inbound_provider.as_ref().is_some_and(|v| !v.is_empty())
+            || def.proxy.as_ref().is_some_and(|v| !v.is_empty())
+            || def.proxy_group.as_ref().is_some_and(|v| !v.is_empty())
+            || def.proxy_provider.as_ref().is_some_and(|v| !v.is_empty())
+            || def.rule.as_ref().is_some_and(|v| !v.is_empty())
+            || def.tunnels.as_ref().is_some_and(|v| !v.is_empty())
+            || def.dns.enable
+            || !def.hosts.is_empty(),
+        "No usable Clash settings in subscription"
+    );
+    Config::Def(def).try_parse()?;
+    Ok(())
+}
+
 pub(crate) struct AndroidConfig {
     pub core: RuntimeConfig,
     pub mixed_port: u16,

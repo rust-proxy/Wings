@@ -78,16 +78,18 @@ async fn install_subscription(
     destination: &Path,
     progress_callback: Option<Box<dyn DownloadProgressCallback>>,
 ) -> Result<SubscriptionUpdate, EyreError> {
-    if let Some(message) = http_error(&response) {
-        eyre::bail!(message);
-    }
+    eyre::ensure!(
+        response.status() == reqwest::StatusCode::OK
+            && !response
+                .headers()
+                .contains_key(reqwest::header::CONTENT_RANGE),
+        "HTTP {} - expected a complete subscription",
+        response.status()
+    );
     let (staged, file_size) = stage_download(response, destination, progress_callback).await?;
-    let path = staged
-        .to_str()
-        .ok_or_else(|| eyre::eyre!("Invalid subscription path"))?;
-    if let Err(error) = crate::android_config::verify_config(path) {
+    if crate::android_config::verify_subscription(&staged).is_err() {
         return Ok(SubscriptionUpdate::InvalidConfig {
-            detail: error.to_string(),
+            detail: "Invalid or empty Clash subscription".into(),
         });
     }
     // Drop the failed TempPath here instead of retaining it in a Kotlin exception.
@@ -190,4 +192,68 @@ async fn stage_download(
     file.sync_all().await.wrap_err("Failed to sync download")?;
     drop(file);
     Ok((staged, downloaded))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tokio::{io::AsyncReadExt, net::TcpListener};
+
+    async fn install(
+        destination: &Path,
+        status: u16,
+        headers: &str,
+        body: &str,
+    ) -> Result<SubscriptionUpdate, EyreError> {
+        let listener = TcpListener::bind("127.0.0.1:0").await?;
+        let url = format!("http://{}/", listener.local_addr()?);
+        let server = async {
+            let (mut stream, _) = listener.accept().await.unwrap();
+            let mut request = [0; 4096];
+            assert!(stream.read(&mut request).await.unwrap() > 0);
+            let reply = format!(
+                "HTTP/1.1 {status} Reply\r\n{headers}Content-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            );
+            stream.write_all(reply.as_bytes()).await.unwrap();
+        };
+        let client = reqwest::Client::builder().no_proxy().build()?;
+        let ((), response) = tokio::join!(server, client.get(url).send());
+        install_subscription(response?, destination, None).await
+    }
+
+    #[tokio::test]
+    async fn only_complete_subscriptions_replace_the_previous_profile() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("profile.yaml");
+        let original = b"mixed-port: 7890\n";
+        let updated = "mixed-port: 7891\n";
+        std::fs::write(&path, original).unwrap();
+        for (status, headers, body) in [
+            (204, "", ""),
+            (206, "", updated),
+            (503, "", updated),
+            (200, "Content-Range: bytes 0-16/42\r\n", updated),
+        ] {
+            assert!(install(&path, status, headers, body).await.is_err());
+            assert_eq!(std::fs::read(&path).unwrap(), original);
+        }
+        for body in ["", "{}", "error: expired", "proxies: []", "rules: ["] {
+            assert!(
+                matches!(
+                    install(&path, 200, "", body).await.unwrap(),
+                    SubscriptionUpdate::InvalidConfig { .. }
+                ),
+                "{body}"
+            );
+            assert_eq!(std::fs::read(&path).unwrap(), original);
+        }
+        assert_eq!(dir.path().read_dir().unwrap().count(), 1);
+        for body in [updated, "rules: [\"MATCH,DIRECT\"]\n"] {
+            assert!(
+                matches!(install(&path, 200, "", body).await.unwrap(), SubscriptionUpdate::Updated { file_size } if file_size == body.len() as u64)
+            );
+            assert_eq!(std::fs::read(&path).unwrap(), body.as_bytes());
+        }
+    }
 }
