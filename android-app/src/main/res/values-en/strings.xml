@@ -113,6 +113,7 @@
     <string name="app_selector_mode">Filter Mode</string>
     <string name="app_selector_mode_all">All apps through the proxy</string>
     <string name="app_selector_mode_allowed">Only selected apps</string>
+    <string name="app_selector_allowlist_empty">Select at least one installed app in the per-app proxy settings.</string>
     <string name="app_selector_mode_disallowed">Exclude selected apps</string>
     <string name="app_selector_search">Search apps...</string>
     <string name="app_selector_selected">%1$d apps selected</string>

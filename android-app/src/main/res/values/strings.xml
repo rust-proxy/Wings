@@ -112,6 +112,7 @@
     <string name="app_selector_mode">过滤模式</string>
     <string name="app_selector_mode_all">全部通过代理</string>
     <string name="app_selector_mode_allowed">仅选中的应用</string>
+    <string name="app_selector_allowlist_empty">请在分应用代理中至少选择一个已安装的应用。</string>
     <string name="app_selector_mode_disallowed">排除选中的应用</string>
     <string name="app_selector_search">搜索应用...</string>
     <string name="app_selector_selected">已选择 %1$d 个应用</string>

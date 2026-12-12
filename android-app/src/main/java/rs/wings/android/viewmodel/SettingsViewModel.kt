@@ -10,6 +10,7 @@ import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.launch
+import rs.wings.android.R
 import rs.wings.android.data.AppData
 import rs.wings.android.service.NativeTproxy
 import rs.wings.android.ui.snackbar.SnackbarController
@@ -195,8 +196,12 @@ class SettingsViewModel(
 	fun saveAppFilter(
 		mode: AppFilterMode,
 		apps: Set<String>,
-	) {
-		if (kernelSuEnabled) return
+	): Boolean {
+		if (kernelSuEnabled) return false
+		if (mode == AppFilterMode.ALLOWED && apps.isEmpty()) {
+			SnackbarController.showMessage(getApplication<Application>().getString(R.string.app_selector_allowlist_empty))
+			return false
+		}
 		val allowed = if (mode == AppFilterMode.ALLOWED) apps else emptySet()
 		val disallowed = if (mode == AppFilterMode.DISALLOWED) apps else emptySet()
 		val changed =
@@ -209,6 +214,7 @@ class SettingsViewModel(
 			putStringSet("disallowed_apps", disallowed)
 		}
 		if (changed) restartProxy()
+		return true
 	}
 
 	private fun restartProxy() {

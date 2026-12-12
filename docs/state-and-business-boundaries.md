@@ -28,7 +28,7 @@
 | 首页概览 | `HomeViewModel`、`pollWhileServiceRunning` | 服务启动状态驱动开关，内核就绪后才轮询。首次等待 1 秒，以后每 3 秒刷新；同一会话切回时先显示缓存。 |
 | 代理组与测速 | `ProxyPanel`、`PanelLoad`、`ProxyDelay` | 区分停服、等待首载、首载中、已加载、刷新中和失败。失败时保留快照，取消刷新时恢复原状态。首载可重试一次，回到页面保留快照。选择与刷新串行，同一叶子节点的测速去重，取消后恢复前值。 |
 | 连接列表 | `ConnectionRefresh`、`ConnectionsViewModel` | 空闲、加载、失败显式区分。可见且内核就绪时每 2 秒读取一次，隐藏时清空，取消期间返回的旧结果不能回写。 |
-| 设置、应用选择与菜单 | `SettingsDialog`、`AppFilterMode`、`HomeMenu`、`ProfileCardMenu` | 每处只展示当前菜单或对话框。应用列表的未加载与加载完毕（含空列表）可区分。筛选草稿、开关及手动缩放值可独立编辑。 |
+| 设置、应用选择与菜单 | `SettingsDialog`、`AppFilterMode`、`HomeMenu`、`ProfileCardMenu` | 每处只展示当前菜单或对话框。应用列表的未加载与加载完毕（含空列表）可区分。筛选草稿、开关及手动缩放值可独立编辑。「仅选中的应用」不能保存空列表，启动时若选中的应用已全部卸载则中止 VPN。 |
 | KernelSU WebUI | `kernelsu/webui/App.svelte` | 采样区分未挂载、空闲、读取中和有待处理刷新。一次只发一个请求，切页或隐藏使旧响应失效；多次切换合并到最新页面。 |
 | 流量测试工具 | `ProbeViewModel`、`ProbeStatus` | 每个探针从待测进入运行、完成。界面的忙碌状态取自所有探针，修改输入只使相关结果失效。 |
 

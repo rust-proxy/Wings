@@ -163,8 +163,7 @@ fun AppSelectorScreen(
 		floatingActionButton = {
 			FloatingActionButton(
 				onClick = {
-					viewModel.saveAppFilter(tempFilterMode, selectedApps)
-					navigator.navigateUp()
+					if (viewModel.saveAppFilter(tempFilterMode, selectedApps)) navigator.navigateUp()
 				},
 			) {
 				Icon(Icons.Default.Check, contentDescription = stringResource(R.string.save))

@@ -8,13 +8,25 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.ParcelFileDescriptor
+import android.widget.Toast
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import rs.wings.android.R
 import uniffi.wings_core.ProfileOverride
 import uniffi.wings_core.runClash
+
+// Android defaults to all apps if no addAllowedApplication call succeeds.
+internal fun applyVpnAppFilter(
+	allowed: Boolean,
+	apps: List<String>,
+	add: (String) -> Boolean,
+): Boolean {
+	val applied = apps.count(add)
+	return !allowed || applied > 0
+}
 
 @SuppressLint("VpnServicePolicy")
 class TunService : VpnService() {
@@ -61,13 +73,19 @@ class TunService : VpnService() {
 		val allowed = config.getString("mode") == "ALLOWED"
 		if (!allowed) builder.addDisallowedApplication(packageName)
 		val apps = config.getJSONArray("apps")
-		for (index in 0 until apps.length()) {
-			try {
-				val app = apps.getString(index)
-				if (allowed) builder.addAllowedApplication(app) else builder.addDisallowedApplication(app)
-			} catch (_: PackageManager.NameNotFoundException) {
-				// A selected app may have been uninstalled since the session was saved.
+		val valid =
+			applyVpnAppFilter(allowed, List(apps.length()) { apps.getString(it) }) { app ->
+				try {
+					if (allowed) builder.addAllowedApplication(app) else builder.addDisallowedApplication(app)
+					true
+				} catch (_: PackageManager.NameNotFoundException) {
+					// A selected app may have been uninstalled since the session was saved.
+					false
+				}
 			}
+		if (!valid) {
+			Toast.makeText(this, R.string.app_selector_allowlist_empty, Toast.LENGTH_LONG).show()
+			return
 		}
 
 		val path = config.getString("path")
