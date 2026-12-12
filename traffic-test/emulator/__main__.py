@@ -339,6 +339,29 @@ def baseline(device, logs, report, name):
             time.sleep(2)
 
 
+def check_supervisor(device, ui):
+    """Crash only this disposable AVD's test core, with the app process absent."""
+    uid = device.shell("run-as", CLASH, "id", "-u")
+    ui.configure("tproxy", False, False)
+    wait_network(device, "tproxy")
+    wait_for(lambda: ui.find(ui.screen(), "Tap to stop") is not None, "TPROXY readiness")
+    pid = device.root("pidof", "clash-tproxy")
+    if not pid.isdecimal() or int(pid) <= 1:
+        raise RuntimeError("Expected exactly one test core")
+    device.shell("am", "force-stop", CLASH)
+    wait_network(device, "tproxy")
+    argv = device.root("cat", f"/proc/{pid}/cmdline").split("\0")
+    if len(argv) < 3 or not argv[0].endswith("/clash-tproxy") or argv[1] != uid:
+        raise RuntimeError("Test core did not survive UI exit or changed identity")
+    device.root("kill", "-9", pid)
+    restored = wait_network(device, "off")
+    wait_for(lambda: "rules.json" not in device.root("ls", f"/data/adb/clash-android/{uid}"),
+             "TPROXY journal cleanup without the UI")
+    device.shell("am", "start", "-W", "-n", f"{CLASH}/rs.wings.android.MainActivity")
+    wait_for(lambda: ui.find(ui.screen(), "Tap to start") is not None, "stopped state after reopening")
+    return restored
+
+
 def check_settings(device, mode, ipv6, fake_ip):
     settings = ET.fromstring(device.shell("run-as", CLASH, "cat", "shared_prefs/settings.xml"))
     flags = {node.get("name"): node.get("value") == "true" for node in settings.findall("boolean")}
@@ -406,6 +429,7 @@ def main():
                 ui.stop()
                 wait_network(device, "off")
                 save()
+            report["afterCoreCrash"] = check_supervisor(device, ui)
             baseline(device, logs, report, "after")
             failed = sum(not case["passed"] for case in report["cases"])
             if failed:

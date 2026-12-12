@@ -6,44 +6,112 @@ import android.system.Os
 import android.util.Log
 import org.json.JSONObject
 import java.io.File
+import java.io.FileDescriptor
+import java.io.FileOutputStream
 import java.io.RandomAccessFile
 import kotlin.system.exitProcess
 
-/** Short-lived KernelSU command. The module launches the installed APK's native core. */
+/** The su command returns at readiness. A detached parent waits for each new native core. */
 internal object TproxyManager {
+	private const val SUPERVISE = "--supervise"
+	private const val READY = "WINGS_READY"
+	private const val FAILED = "WINGS_FAILED"
+
 	@JvmStatic
 	fun main(args: Array<String>) {
 		try {
 			check(Process.myUid() == 0)
-			val (command, rawUid, abi, library, control) = args
-			val action = TproxyAction.entries.single { it.wire == command }
-			val uid = rawUid.toInt()
-			require(uid >= 10000)
-			val config = JSONObject(System.`in`.bufferedReader().readText())
-			val dir = File("/data/adb/clash-android/$uid")
-			check(dir.isDirectory || dir.mkdirs())
-			Os.chmod(dir.path, 448) // 0700
-			RandomAccessFile(File(dir.parentFile, "manager.lock"), "rw").use { file ->
-				file.channel.lock().use {
-					val rules = TproxyRules(dir)
-					val status = TproxySocket.request(control, uid)
-					when (action) {
-						TproxyAction.Recover -> if (status?.ready != true || !rules.installed) stop(rules, control, uid)
-						TproxyAction.Stop -> stop(rules, control, uid)
-						TproxyAction.Start, TproxyAction.Restart -> {
-							if (action == TproxyAction.Restart || status?.ready != true || status.ownerUid != 0 || !rules.installed) {
-								val launcher = moduleLauncher(abi)
-								stop(rules, control, uid)
-								start(launcher, library, control, uid, config, rules)
-							}
-						}
-					}
-				}
+			val action = TproxyAction.entries.single { it.wire == args[0] }
+			val launching = action == TproxyAction.Start || action == TproxyAction.Restart
+			if (launching && args.last() != SUPERVISE) {
+				launchSupervisor(args)
+			} else {
+				if (launching) Os.setsid()
+				manage(args, action, launching)
 			}
 			exitProcess(0)
 		} catch (e: Throwable) {
 			Log.e("ClashTproxy", "KernelSU controller operation failed", e)
 			exitProcess(1)
+		}
+	}
+
+	// Inherit the installed APK classpath but give the supervisor its own pipes.
+	// Returning from su or closing the UI must not take down the parent of the core.
+	private fun launchSupervisor(args: Array<String>) {
+		val runtime = "/system/bin/app_process" + if (Process.is64Bit()) "64" else "32"
+		val supervisor =
+			ProcessBuilder(
+				runtime,
+				"/system/bin",
+				"--nice-name=clash-tproxy-supervisor",
+				TproxyManager::class.java.name,
+				*args,
+				SUPERVISE,
+			).redirectErrorStream(true).start()
+		supervisor.outputStream.use { System.`in`.copyTo(it) }
+		val reply =
+			supervisor.inputStream.bufferedReader().useLines { lines ->
+				lines.firstOrNull { it == READY || it == FAILED }
+			}
+		check(reply == READY) { "TPROXY supervisor failed to start" }
+	}
+
+	private fun withRules(
+		dir: File,
+		action: (TproxyRules) -> Unit,
+	) {
+		RandomAccessFile(File(dir.parentFile, "manager.lock"), "rw").use { file ->
+			file.channel.lock().use { action(TproxyRules(dir)) }
+		}
+	}
+
+	private fun manage(
+		args: Array<String>,
+		action: TproxyAction,
+		launching: Boolean,
+	) {
+		val (_, rawUid, abi, library, control) = args
+		val uid = rawUid.toInt()
+		require(uid >= 10000)
+		val config = JSONObject(System.`in`.bufferedReader().readText())
+		val dir = File("/data/adb/clash-android/$uid")
+		check(dir.isDirectory || dir.mkdirs())
+		Os.chmod(dir.path, 448) // 0700
+		var session: TproxySession? = null
+		var reply = FAILED
+		try {
+			withRules(dir) { rules ->
+				val status = TproxySocket.request(control, uid)
+				when (action) {
+					TproxyAction.Recover -> if (status?.ready != true || !rules.installed) stop(rules, control, uid)
+					TproxyAction.Stop -> stop(rules, control, uid)
+					TproxyAction.Start, TproxyAction.Restart -> {
+						if (action == TproxyAction.Restart || status?.ready != true || status.ownerUid != 0 || !rules.installed) {
+							val launcher = moduleLauncher(abi)
+							stop(rules, control, uid)
+							val started = launchCore(launcher, library, uid)
+							session = started
+							start(started, control, uid, config, rules)
+						}
+					}
+				}
+			}
+			reply = READY
+		} finally {
+			// A failed rollback can retain the core. Watch it even if the caller
+			// has already gone away or cannot read our reply.
+			try {
+				if (launching) FileOutputStream(FileDescriptor.out).use { it.write("$reply\n".toByteArray()) }
+			} finally {
+				session?.awaitExit(
+					withLockedJournal = { cleanup -> withRules(dir, cleanup) },
+					retry = { error ->
+						Log.w("ClashTproxy", "Retrying session cleanup", error)
+						Thread.sleep(1000)
+					},
+				)
+			}
 		}
 	}
 
@@ -82,14 +150,11 @@ internal object TproxyManager {
 		return launcher
 	}
 
-	private fun start(
+	private fun launchCore(
 		launcher: File,
 		library: String,
-		control: String,
 		uid: Int,
-		config: JSONObject,
-		rules: TproxyRules,
-	) {
+	): TproxySession {
 		val child =
 			ProcessBuilder(
 				"/system/bin/sh",
@@ -100,6 +165,17 @@ internal object TproxyManager {
 				uid.toString(),
 				library,
 			).start()
+		return TproxySession(child)
+	}
+
+	private fun start(
+		session: TproxySession,
+		control: String,
+		uid: Int,
+		config: JSONObject,
+		rules: TproxyRules,
+	) {
+		val child = session.child
 		try {
 			child.outputStream.bufferedWriter().use { it.write(config.toString()) }
 			val deadline = SystemClock.elapsedRealtime() + 30000
@@ -110,7 +186,7 @@ internal object TproxyManager {
 				check(SystemClock.elapsedRealtime() < deadline) { "Transparent listeners did not start" }
 				Thread.sleep(100)
 			}
-			rules.install(config, uid)
+			rules.install(config, uid, session.id)
 			check(TproxySocket.request(control, uid, 'A')?.ready == true)
 		} catch (e: Throwable) {
 			// If cleanup fails, retain the listener until the next recovery can

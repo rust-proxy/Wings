@@ -7,7 +7,7 @@
 | VPN 服务和 UI 镜像 | `ProxyServiceSession`、`ProxySession`、`VpnSessionState` | 停止 → 启动中 → 内核就绪，退出或断连回到停止。Binder 沿用状态码 0、1、2，端口单独传递。启动中的 KernelSU 会话也可能报告端口。 |
 | 观察服务与重启 | `ProxySession.Binding`、`AndroidVpnController.restart` | 第一个观察者绑定，最后一个解绑。仅当前连接可发布快照。重启共享一个进行中的任务，等待旧 Binder 死亡后启动，必要时补送一次未确认的启动请求。配置在重启期间变化会重新读取。 |
 | VPN 授权与 TUN | `HomeViewModel`、`TunService` | 等待授权时保存启动或重启意图，停止会作废待处理结果。授权后重新读取配置。原生启动成功时接管 fd，失败由服务关闭；交接期间收到撤权，交接完成后立即清理。 |
-| KernelSU 控制 | `NativeTproxy`、`TproxyManager`、`TproxyRules` | `NativeRequest` 从旧版偏好键恢复空闲、已请求、变更中。控制命令由互斥锁串行执行。管理器先等监听器，再安装规则并确认 READY。规则变更先记逆操作，清理失败保留日志供下次恢复。 |
+| KernelSU 控制 | `NativeTproxy`、`TproxyManager`、`TproxyRules` | `NativeRequest` 从旧版偏好键恢复空闲、已请求、变更中。控制命令由互斥锁串行执行。管理器先等监听器，再安装规则并确认 READY。独立父进程等待内核退出，在同一把锁下按会话 ID 清理规则。规则变更先记逆操作，重试失败保留日志供下次恢复。 |
 | 崩溃补报 | `ProxyDiagnostics.pendingReport` | 结合系统退出记录、panic 文件、已报告标记和等待时间选择补报类型。panic 已报告后仍可补报新到达的原生崩溃记录。文件格式与 Crashlytics 字段沿用既有约定。 |
 
 ## 配置与更新

@@ -7,17 +7,20 @@ import org.json.JSONObject
 import java.io.File
 import java.util.ArrayDeque
 
-/** The one-shot KernelSU manager applies rules and journals their inverses. */
+/** Rule changes and their inverses are serialized by the KernelSU manager lock. */
 internal class TproxyRules(
 	dir: File,
-) {
+) : TproxySession.Journal {
+	override var owner: String? = null
+		private set
+
 	private enum class Phase { Clean, Changing, Installed }
 
 	private val undo = ArrayDeque<List<String>>()
 	private var phase = Phase.Clean
 	val installed get() = phase == Phase.Installed
 
-	// The root-owned journal survives both the controller and the one-shot manager.
+	// Recovery can also read journals from older managers with no session owner.
 	private val file = AtomicFile(File(dir, "rules.json"))
 	private val boot = File("/proc/sys/kernel/random/boot_id").readText().trim()
 
@@ -25,6 +28,7 @@ internal class TproxyRules(
 		if (file.baseFile.exists() || File(file.baseFile.path + ".bak").exists()) {
 			val saved = JSONObject(file.readFully().decodeToString())
 			if (saved.getString("boot") == boot) {
+				owner = saved.optString("owner").takeIf { it.isNotEmpty() }
 				phase = if (saved.optBoolean("installed")) Phase.Installed else Phase.Changing
 				val entries = saved.getJSONArray("undo")
 				for (i in 0 until entries.length()) {
@@ -42,7 +46,12 @@ internal class TproxyRules(
 			file.delete()
 			return
 		}
-		val data = JSONObject().put("boot", boot).put("installed", installed).put("undo", JSONArray(undo))
+		val data =
+			JSONObject()
+				.put("boot", boot)
+				.put("owner", owner)
+				.put("installed", installed)
+				.put("undo", JSONArray(undo))
 		val out = file.startWrite()
 		try {
 			out.write(data.toString().toByteArray())
@@ -92,8 +101,10 @@ internal class TproxyRules(
 	fun install(
 		config: JSONObject,
 		uid: Int,
+		sessionId: String,
 	) {
 		check(phase == Phase.Clean)
+		owner = sessionId
 		phase = Phase.Changing
 		val ipv6 = config.getBoolean("ipv6")
 		if (!ipv6) blockIpv6(uid)
@@ -193,7 +204,7 @@ internal class TproxyRules(
 		}
 	}
 
-	fun remove() {
+	override fun remove() {
 		phase = Phase.Changing
 		save()
 		val failed = mutableListOf<List<String>>()
