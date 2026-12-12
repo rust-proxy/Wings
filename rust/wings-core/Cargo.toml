@@ -58,7 +58,7 @@ tokio-stream = "0.1"
 # Keep the uTLS fork selected even when crates.io publishes a newer patch.
 rustls = { version = "=0.23.46", default-features = false, features = ["std", "aws-lc-rs"] }
 rustls-platform-verifier = "0.7.1"
-tikv-jemallocator = { version = "0.7", optional = true }
+tikv-jemallocator = { version = "0.8", optional = true }
 mimalloc = { version = "0.1", default-features = false, optional = true }
 
 tempfile = "3"
