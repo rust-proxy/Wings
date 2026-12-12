@@ -83,7 +83,7 @@ jobs:
           echo "ANDROID_NDK_ROOT=$ndk" >> "$GITHUB_ENV"
           echo "ANDROID_NDK=$ndk" >> "$GITHUB_ENV"
 
-      - uses: taiki-e/install-action@v2.90.11
+      - uses: taiki-e/install-action@v2.90.17
         with:
           tool: cargo-ndk,just,sccache
 
@@ -277,7 +277,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: emulator-packages
-      - uses: taiki-e/install-action@v2.90.11
+      - uses: taiki-e/install-action@v2.90.17
         with:
           tool: just,uv
       - name: Open Upterm for a debug re-run
