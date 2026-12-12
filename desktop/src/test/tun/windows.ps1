@@ -3,6 +3,7 @@
 param(
     [string]$Wings = "$env:ProgramFiles\Wings\Wings.exe",
     [string]$Peer = '',
+    [switch]$Headless,
     [switch]$ExternalPeer
 )
 $ErrorActionPreference = 'Stop'
@@ -71,7 +72,7 @@ $origin = if (!$ExternalPeer) { Start-Job -ArgumentList $Peer {
     } finally { $listener.Stop() }
 } }
 $profile = @"
-dns: {enable: true, nameserver: [127.0.0.1]}
+dns: {enable: true, nameserver: [127.0.0.1], enhanced-mode: fake-ip, fake-ip-range: 198.19.0.1/24}
 proxies: [{name: Echo, type: socks5, server: $Peer, port: 37464}]
 proxy-groups: [{name: Pick, type: select, proxies: [Echo, REJECT]}]
 rules: ["IP-CIDR,203.0.113.27/32,Pick,no-resolve", "IP-CIDR6,2001:db8:71::27/128,Pick,no-resolve", "MATCH,REJECT"]
@@ -89,8 +90,18 @@ try {
     foreach ($prefix in '0.0.0.0/1','128.0.0.0/1','::/1','8000::/1') {
         if ($prefix -notin $routes) { throw "Missing Wintun route $prefix" }
     }
-    $dns = Get-DnsClientServerAddress -InterfaceAlias WingsTun -AddressFamily IPv4
-    if ('1.1.1.1' -notin $dns.ServerAddresses) { throw 'Expected Clash DNS on the Wintun interface' }
+    $dns = @(Get-DnsClientServerAddress -InterfaceAlias WingsTun | ForEach-Object ServerAddresses)
+    foreach ($server in '198.18.0.2','fdfe:5747::2') {
+        if ($server -notin $dns) { throw "Missing Wintun DNS server $server, found $dns" }
+    }
+    # The offline guest must get both replies from Clash, without an upstream resolver.
+    foreach ($probe in @(
+        @{Name='udp.wings.test.'; Server='198.18.0.2'},
+        @{Name='tcp.wings.test.'; Server='fdfe:5747::2'; TcpOnly=$true}
+    )) {
+        $answer = Resolve-DnsName @probe -Type A -DnsOnly -NoHostsFile -QuickTimeout
+        if (!($answer.IPAddress -like '198.19.0.*')) { throw "No Clash DNS reply from $($probe.Server)" }
+    }
     foreach ($hostIp in '203.0.113.27','2001:db8:71::27') {
         $address = [Net.IPAddress]::Parse($hostIp)
         $tcp = [Net.Sockets.TcpClient]::new($address.AddressFamily)
@@ -99,6 +110,18 @@ try {
             if (!$tcp.ConnectAsync($address,37465).Wait(10000)) { throw "Connect timeout for $address" }
             $stream = $tcp.GetStream()
             EchoByte $stream 65
+            $snapshot = Request @{op='connections';id=$session.id}
+            $matched = @($snapshot.connections | Where-Object {
+                $_.metadata.destinationPort -eq 37465 -and
+                [Net.IPAddress]::Parse($_.metadata.destinationIP).Equals($address)
+            })
+            if (!$matched.Count) { throw "Missing live TUN connection for $hostIp" }
+            if ($Headless) {
+                $status = Request @{op='status'}
+                if ($status.id -ne $session.id -or $status.pid -ne $session.pid) { throw 'TUN session changed' }
+                EchoByte $stream 68
+                continue
+            }
             $app = Start-Process -FilePath $Wings -PassThru
             try {
                 $deadline = [datetime]::UtcNow.AddSeconds(120)
@@ -140,4 +163,5 @@ if ($after -ne $baseline) {
     $diff = Compare-Object ($baseline -split '\r?\n') ($after -split '\r?\n') | Out-String
     throw "Route or interface DNS state did not return to baseline. $diff"
 }
-"Passed IPv4 and IPv6 TUN echo across two UI exits, worker PID $($session.pid), node selection and network restoration."
+$mode = if ($Headless) { 'headless IPC' } else { 'two UI exits' }
+"Passed UDP and TCP DNS, IPv4 and IPv6 TUN echo across $mode, worker PID $($session.pid), connection details, node selection and network restoration."

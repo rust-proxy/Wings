@@ -28,7 +28,7 @@ fn keys(value: &Value, allowed: &[&str], section: &str) -> Result<()> {
 
 // Only inline data crosses the privilege boundary. Never let a user profile
 // select a driver, controller, listener, provider cache, executable or asset path.
-fn config(profile: &str, controller: &str) -> Result<InternalConfig> {
+pub(crate) fn config(profile: &str, controller: &str) -> Result<InternalConfig> {
     let mut doc: Value =
         yaml_serde::from_str(profile).map_err(|_| anyhow::anyhow!("Invalid YAML profile"))?;
     let obj = doc
@@ -166,7 +166,13 @@ fn config(profile: &str, controller: &str) -> Result<InternalConfig> {
     doc["tun"] = json!({"enable":true,"device-id":DEVICE,"auto-route":false,"mtu":1500,
         "gateway":"198.18.0.1/30","gateway-v6":"fdfe:5747::1/126",
         "routes":NETWORKS.map(|ip| format!("{ip}/1")),
-        "dns-hijack":cfg!(windows) && doc["dns"]["enable"] == true});
+        "dns-hijack":false});
+    // ClashRS disables automatic DNS when we supply our own split routes.
+    #[cfg(windows)]
+    if doc["dns"]["enable"] == true {
+        doc["tun"]["dns-mode"] = json!("hijack");
+        doc["tun"]["dns-hijack"] = json!(["any:53"]);
+    }
     #[cfg(target_os = "linux")]
     {
         doc["tun"]["routes"] = json!([]);
@@ -282,6 +288,20 @@ mod tests {
         ] {
             assert!(config(text, "internal").is_err());
         }
+    }
+    #[cfg(windows)]
+    #[test]
+    fn dns_on_manual_windows_routes_follows_the_profile() {
+        use clash_lib::config::def::TunDnsMode;
+
+        let enabled = config("dns: {enable: true, nameserver: [127.0.0.1]}", "internal")
+            .unwrap()
+            .tun;
+        assert!(matches!(enabled.dns_mode, Some(TunDnsMode::Hijack)));
+        assert!(enabled.dns_hijack);
+        let disabled = config("dns: {enable: false}", "internal").unwrap().tun;
+        assert!(matches!(disabled.dns_mode, Some(TunDnsMode::Disabled)));
+        assert!(!disabled.dns_hijack);
     }
     #[test]
     fn replaces_profile_device_and_controller() {

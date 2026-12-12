@@ -30,6 +30,19 @@ internal class DesktopSession(
 		private set
 	private var manual: Job? = null
 	private var revision = 0L
+	private var dismissedError: String? = null
+
+	fun clearError() {
+		dismissedError = error
+		error = null
+	}
+
+	private fun reportStatusError(message: String?) {
+		if (message != dismissedError) {
+			dismissedError = null
+			if (message != null) error = message
+		}
+	}
 
 	private fun attach(status: TunStatus) {
 		installed = status.installed
@@ -39,7 +52,7 @@ internal class DesktopSession(
 		}
 		active = status.takeIf { it.id != null }
 		state.value = if (active == null) VpnSessionState.Stopped else VpnSessionState.Ready()
-		status.error?.let { error = it }
+		reportStatusError(status.error)
 	}
 
 	suspend fun observe() {
@@ -62,7 +75,7 @@ internal class DesktopSession(
 			} catch (e: CancellationException) {
 				throw e
 			} catch (e: Exception) {
-				if (revision == before) error = e.localizedMessage
+				if (revision == before) reportStatusError(e.localizedMessage)
 			}
 		}
 	}
@@ -71,6 +84,7 @@ internal class DesktopSession(
 		if (busy) return
 		revision++
 		busy = true
+		dismissedError = null
 		error = null
 		scope.launch {
 			try {
@@ -95,17 +109,19 @@ internal class DesktopSession(
 	fun start(
 		profile: File,
 		tun: Boolean,
+		name: String,
 	) {
 		if (busy || manual != null || active != null) return
 		if (tun) {
 			action {
 				state.value = VpnSessionState.Starting()
 				if (!service.status().installed) service.manage(true)
-				attach(service.start(profile))
+				attach(service.start(profile, name))
 			}
 			return
 		}
 		revision++
+		dismissedError = null
 		error = null
 		state.value = VpnSessionState.Starting()
 		manual =

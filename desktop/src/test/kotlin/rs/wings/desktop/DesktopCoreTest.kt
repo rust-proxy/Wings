@@ -64,6 +64,10 @@ class DesktopCoreTest {
 										assertContains(input.readLine(), "/wings ")
 										while (!input.readLine().isNullOrEmpty()) { }
 										assertTrue(api.getOverview().connectionCount > 0)
+										val entry = api.getConnections().first { it.metadata.destinationPort.toInt() == origin.localPort }
+										assertTrue(entry.matchesFilter("127.0.0.1"))
+										assertTrue(entry.matchesFilter("direct"))
+										assertTrue(!entry.matchesFilter("unrelated"))
 										socket.getOutputStream().write(
 											"HTTP/1.1 200 OK\r\nContent-Length: 8\r\nConnection: close\r\n\r\nwings-ok".toByteArray(),
 										)

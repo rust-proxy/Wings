@@ -1,7 +1,6 @@
 package rs.wings.desktop
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,6 +20,7 @@ import androidx.compose.material3.ShortNavigationBar
 import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.WideNavigationRail
 import androidx.compose.material3.WideNavigationRailItem
 import androidx.compose.material3.WideNavigationRailValue
@@ -40,6 +40,7 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.DrawableResource
 import rs.wings.desktop.resources.Res
 import rs.wings.desktop.resources.dashboard
+import rs.wings.desktop.resources.device_hub
 import rs.wings.desktop.resources.home
 import rs.wings.desktop.resources.menu
 import rs.wings.desktop.resources.settings
@@ -51,6 +52,7 @@ internal enum class DesktopPage(
 ) {
 	Overview("overview", Res.drawable.home),
 	Proxies("proxies", Res.drawable.dashboard),
+	Connections("connectionsPage", Res.drawable.device_hub),
 	Profile("profiles", Res.drawable.text_snippet),
 	Settings("settings", Res.drawable.settings),
 }
@@ -60,6 +62,7 @@ internal fun DesktopLayout(
 	page: DesktopPage,
 	onNavigate: (DesktopPage) -> Unit,
 	error: String?,
+	onDismissError: (() -> Unit)? = null,
 	content: @Composable (landscape: Boolean) -> Unit,
 ) {
 	val pages = rememberSaveableStateHolder()
@@ -85,7 +88,7 @@ internal fun DesktopLayout(
 						.padding(horizontal = gutter, vertical = 16.dp),
 					verticalArrangement = Arrangement.spacedBy(12.dp),
 				) {
-					if (error != null) ErrorNotice(error)
+					if (error != null) ErrorNotice(error, onDismissError)
 					pages.SaveableStateProvider(page) { content(landscape) }
 				}
 				if (!landscape) DesktopBottomNavigation(page, onNavigate, iconsAbove)
@@ -118,14 +121,16 @@ private fun DesktopNavigationRail(
 				null
 			},
 	) {
-		DesktopPage.entries.forEach { item ->
-			WideNavigationRailItem(
-				selected = page == item,
-				onClick = { onNavigate(item) },
-				railExpanded = expanded,
-				icon = { DesktopIcon(item.icon, null) },
-				label = { Text(label(item.title)) },
-			)
+		Column(Modifier.verticalScroll(rememberScrollState())) {
+			DesktopPage.entries.forEach { item ->
+				WideNavigationRailItem(
+					selected = page == item,
+					onClick = { onNavigate(item) },
+					railExpanded = expanded,
+					icon = { DesktopIcon(item.icon, null) },
+					label = { Text(label(item.title)) },
+				)
+			}
 		}
 	}
 }
@@ -176,16 +181,32 @@ internal fun PageHeading(
 }
 
 @Composable
-internal fun ErrorNotice(message: String) {
-	Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.errorContainer) {
-		Box(
-			Modifier
-				.fillMaxWidth()
-				.heightIn(max = 92.dp)
-				.verticalScroll(rememberScrollState())
-				.padding(12.dp),
-		) {
-			SelectionContainer { Text(message, style = MaterialTheme.typography.bodyMedium) }
+internal fun ErrorNotice(
+	message: String,
+	onDismiss: (() -> Unit)? = null,
+) {
+	NoticeBar(message, onDismiss, error = true)
+}
+
+@Composable
+internal fun NoticeBar(
+	message: String,
+	onDismiss: (() -> Unit)?,
+	error: Boolean = false,
+) {
+	val scheme = MaterialTheme.colorScheme
+	Surface(shape = MaterialTheme.shapes.medium, color = if (error) scheme.errorContainer else scheme.secondaryContainer) {
+		Row(Modifier.fillMaxWidth().padding(end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+			SelectionContainer(
+				Modifier
+					.weight(1f)
+					.heightIn(max = 92.dp)
+					.verticalScroll(rememberScrollState())
+					.padding(12.dp),
+			) {
+				Text(message, style = MaterialTheme.typography.bodyMedium)
+			}
+			if (onDismiss != null) TextButton(onClick = onDismiss) { Text(label("dismiss")) }
 		}
 	}
 }

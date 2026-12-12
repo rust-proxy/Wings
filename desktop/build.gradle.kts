@@ -45,7 +45,18 @@ ktlint {
 	}
 }
 
+val wingsVersion = providers.gradleProperty("wingsVersion").get()
+val generateVersion by tasks.registering {
+	val file = layout.buildDirectory.file("generated/version/wings-version.txt")
+	inputs.property("wingsVersion", wingsVersion)
+	outputs.file(file)
+	doLast {
+		file.get().asFile.writeText(wingsVersion)
+	}
+}
+
 tasks.processResources {
+	from(generateVersion)
 	from(rootProject.file("app/src/main/ic_launcher-playstore.png")) { rename { "wings.png" } }
 }
 
@@ -154,7 +165,6 @@ compose.desktop {
 		nativeDistributions {
 			targetFormats(TargetFormat.Msi, TargetFormat.Dmg, TargetFormat.Deb)
 			packageName = "Wings"
-			val wingsVersion = providers.gradleProperty("wingsVersion").get()
 			packageVersion = wingsVersion
 			// Compose requires a positive major for DMG. Keep the mapping monotonic across releases.
 			macOS.packageVersion = "${wingsVersion.substringBefore('.').toInt() + 1}.${wingsVersion.substringAfter('.')}"

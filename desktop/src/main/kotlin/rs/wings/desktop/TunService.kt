@@ -26,6 +26,7 @@ internal data class TunStatus(
 	val name: String? = null,
 	val error: String? = null,
 	val supportsOverview: Boolean = false,
+	val supportsConnections: Boolean = false,
 )
 
 internal class TunService(
@@ -74,7 +75,10 @@ internal class TunService(
 
 	suspend fun status(): TunStatus = json.decodeFromJsonElement(request("status"))
 
-	suspend fun start(file: File): TunStatus {
+	suspend fun start(
+		file: File,
+		name: String,
+	): TunStatus {
 		val profile =
 			withContext(Dispatchers.IO) {
 				file.inputStream().use {
@@ -83,7 +87,7 @@ internal class TunService(
 					bytes.decodeToString(throwOnInvalidSequence = true)
 				}
 			}
-		return json.decodeFromJsonElement(request("start", mapOf("profile" to profile, "name" to file.name)))
+		return json.decodeFromJsonElement(request("start", mapOf("profile" to profile, "name" to name)))
 	}
 
 	suspend fun manage(install: Boolean) {

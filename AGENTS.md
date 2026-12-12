@@ -35,7 +35,7 @@ This file applies to the entire repository. Before you start, read the [contribu
 
 ## QEMU guest testing
 
-The [Windows MSI upgrade test](tests/qemu/msi_upgrade.py) uses the `qemu-test` revision pinned in [requirements.txt](tests/qemu/requirements.txt). Wings supplies the installers, guest script, and upgrade assertions. `qemu-test` connects to the guest, creates its private overlay disk, and handles shutdown. For guest setup, the test command, and the expected contents of `result.json` and `session.json`, see the [QEMU testing guide](.github/docs/qemu/README.md).
+Run `uv run --locked pytest` from `tests/qemu` for host checks. Run [Windows guest tests](tests/qemu/guest/test_desktop.py) only when requested by a maintainer. Use the `qemu-test` revision pinned in [pyproject.toml](tests/qemu/pyproject.toml). Wings supplies the installers, guest scripts, and assertions. `qemu-test` connects to the guest, creates its private overlay disk, and handles shutdown. For guest setup, the test command, and the expected contents of `result.json` and `session.json`, see the [QEMU testing guide](.github/docs/qemu/README.md).
 
 ## Build and verification
 

@@ -62,7 +62,7 @@ impl<'a> Operation<'a> {
                 "delay"
             }
             Self::Delay { .. } => bail!("TUN service supports only the default delay probe"),
-            Self::Connections => bail!("TUN service does not expose connection details"),
+            Self::Connections => "connections",
         };
         Ok((op, args))
     }

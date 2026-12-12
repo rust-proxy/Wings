@@ -25,9 +25,10 @@ internal class DesktopController private constructor(
 	createController: () -> ClashController,
 	val endpoints: List<String>,
 	val supportsOverview: Boolean,
+	val supportsConnections: Boolean,
 ) : ControllerRepository(createController),
 	AutoCloseable {
-	constructor(session: SessionInfo) : this({ ClashController.loopback(session.port, session.secret) }, session.endpoints, true)
+	constructor(session: SessionInfo) : this({ ClashController.loopback(session.port, session.secret) }, session.endpoints, true, true)
 
 	constructor(
 		status: TunStatus,
@@ -36,7 +37,12 @@ internal class DesktopController private constructor(
 		{ ClashController.tun(tunChannel(checkNotNull(status.id), request)) },
 		listOf("TUN  ·  PID ${status.pid}"),
 		status.supportsOverview,
+		status.supportsConnections,
 	)
+
+	suspend fun getConnectionsSnapshot() = ffiCall { controller.getConnections() }
+
+	suspend fun getConnections() = getConnectionsSnapshot().connections
 
 	suspend fun checkReady() {
 		try {

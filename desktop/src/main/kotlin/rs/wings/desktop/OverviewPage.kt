@@ -17,6 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -36,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import org.jetbrains.compose.resources.DrawableResource
 import rs.wings.android.data.Overview
@@ -52,7 +54,29 @@ import rs.wings.desktop.resources.keyboard_arrow_right
 import rs.wings.desktop.resources.lan
 import rs.wings.desktop.resources.memory
 import rs.wings.desktop.resources.power_settings_new
+import java.awt.Toolkit
+import java.awt.datatransfer.StringSelection
 import java.text.NumberFormat
+
+internal data class TrafficSample(
+	val totals: Overview,
+	val timeNanos: Long,
+	val down: Long = 0,
+	val up: Long = 0,
+)
+
+internal fun sampleTraffic(
+	previous: TrafficSample?,
+	current: Overview,
+	now: Long = System.nanoTime(),
+): TrafficSample {
+	if (previous == null) return TrafficSample(current, now)
+	val elapsed = now - previous.timeNanos
+	val down = current.downloadTotal - previous.totals.downloadTotal
+	val up = current.uploadTotal - previous.totals.uploadTotal
+	if (elapsed <= 0 || down < 0 || up < 0) return TrafficSample(current, now)
+	return TrafficSample(current, now, (down * 1e9 / elapsed).toLong(), (up * 1e9 / elapsed).toLong())
+}
 
 @Composable
 internal fun OverviewPage(
@@ -64,25 +88,27 @@ internal fun OverviewPage(
 	busy: Boolean,
 	onPower: () -> Unit,
 	onProfile: () -> Unit,
+	onConnections: () -> Unit,
 ) {
 	val state by session.collectAsState()
-	var overview by remember(controller) { mutableStateOf<Overview?>(null) }
+	var sample by remember(controller, visible, state.coreReady) { mutableStateOf<TrafficSample?>(null) }
 	var failure by remember(controller) { mutableStateOf<String?>(null) }
-	LaunchedEffect(session, controller, visible) {
-		if (controller == null || !controller.supportsOverview || !visible) return@LaunchedEffect
+	LaunchedEffect(session, controller, visible, state.coreReady) {
+		if (controller == null || !controller.supportsOverview || !visible || !state.coreReady) return@LaunchedEffect
 		pollWhileServiceRunning(session.coreReadyChanges, intervalMillis = 3000) {
 			try {
-				overview = controller.getOverview()
+				val current = controller.getOverview()
+				sample = sampleTraffic(sample, current)
 				failure = null
 			} catch (e: CancellationException) {
 				throw e
 			} catch (e: Exception) {
-				overview = null
+				sample = null
 				failure = e.localizedMessage ?: e.toString()
 			}
 		}
 	}
-	val stats = if (state == VpnSessionState.Stopped) Overview() else overview
+	val stats = if (state == VpnSessionState.Stopped) Overview() else sample?.totals
 	Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
 		PageHeading(DesktopPage.Overview)
 		BoxWithConstraints {
@@ -93,8 +119,8 @@ internal fun OverviewPage(
 			val traffic: @Composable (Modifier) -> Unit = { modifier ->
 				Row(modifier, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
 					val cell = Modifier.weight(1f).heightIn(min = if (wide) 136.dp else 88.dp)
-					Metric(Res.drawable.arrow_downward, label("download"), bytes(stats?.downloadTotal), cell)
-					Metric(Res.drawable.arrow_upward, label("upload"), bytes(stats?.uploadTotal), cell)
+					Metric(Res.drawable.arrow_downward, label("download"), bytes(stats?.downloadTotal), sample?.down ?: 0, cell)
+					Metric(Res.drawable.arrow_upward, label("upload"), bytes(stats?.uploadTotal), sample?.up ?: 0, cell)
 				}
 			}
 			if (wide) {
@@ -109,13 +135,13 @@ internal fun OverviewPage(
 				}
 			}
 		}
-		Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+		Surface(onClick = onConnections, shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
 			Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
 				RuntimeValue(Res.drawable.device_hub, label("connections"), stats?.connectionCount?.toString() ?: "—", Modifier.weight(1f))
 				RuntimeValue(Res.drawable.memory, label("memory"), bytes(stats?.memory?.inuse), Modifier.weight(1f))
 			}
 		}
-		failure?.let { ErrorNotice(it) }
+		failure?.let { ErrorNotice(it.hideUrls()) }
 		if (controller?.supportsOverview == false) Text(label("statsUpgrade"), style = MaterialTheme.typography.bodySmall)
 		Surface(onClick = onProfile, shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
 			Row(
@@ -129,10 +155,39 @@ internal fun OverviewPage(
 			}
 		}
 		controller?.endpoints.orEmpty().forEach { endpoint ->
-			Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-				DesktopIcon(Res.drawable.lan, null, tint = MaterialTheme.colorScheme.secondary)
-				SelectionContainer { Text(endpoint, style = MaterialTheme.typography.bodyMedium) }
+			EndpointRow(endpoint, tun) { address ->
+				Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(address), null)
 			}
+		}
+	}
+}
+
+@Composable
+internal fun EndpointRow(
+	endpoint: String,
+	tun: Boolean,
+	copy: (String) -> Unit,
+) {
+	Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+		DesktopIcon(Res.drawable.lan, null, tint = MaterialTheme.colorScheme.secondary)
+		SelectionContainer(Modifier.weight(1f)) { Text(endpoint, style = MaterialTheme.typography.bodyMedium) }
+		if (!tun) {
+			var feedback by remember(endpoint) { mutableStateOf<String?>(null) }
+			LaunchedEffect(feedback) {
+				if (feedback != null) {
+					delay(1500)
+					feedback = null
+				}
+			}
+			TextButton(onClick = {
+				feedback =
+					try {
+						copy(endpoint.substringAfterLast(' '))
+						"copied"
+					} catch (_: IllegalStateException) {
+						"copyFailed"
+					}
+			}) { Text(label(feedback ?: "copyAddress")) }
 		}
 	}
 }
@@ -213,6 +268,7 @@ private fun Metric(
 	icon: DrawableResource,
 	title: String,
 	value: String,
+	rate: Long,
 	modifier: Modifier = Modifier,
 ) {
 	Surface(modifier = modifier, shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
@@ -222,6 +278,7 @@ private fun Metric(
 				Text(title, style = MaterialTheme.typography.labelLarge)
 			}
 			Text(value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+			Text("${bytes(rate)}/s", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
 		}
 	}
 }
@@ -240,7 +297,7 @@ private fun RuntimeValue(
 	}
 }
 
-private fun bytes(value: Long?): String {
+internal fun bytes(value: Long?): String {
 	if (value == null) return "—"
 	var quantity = value.toDouble()
 	val units = listOf("B", "KiB", "MiB", "GiB", "TiB", "PiB", "EiB")

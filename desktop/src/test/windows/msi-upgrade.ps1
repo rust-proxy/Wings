@@ -48,3 +48,4 @@ foreach ($link in $links) {
     }
 }
 Write-Output "Replaced $oldId with $newId. Both shortcuts target $launcher."
+Write-Output "wings-upgrade: ok"

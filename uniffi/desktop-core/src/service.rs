@@ -14,7 +14,7 @@ use tokio::{
     time::timeout,
 };
 use tokio_util::sync::CancellationToken;
-use wings_controller::{HttpController, Operation, OverviewSnapshot};
+use wings_controller::{ConnectionsResponse, HttpController, Operation, OverviewSnapshot};
 
 pub const LIMIT: usize = 8 * 1024 * 1024;
 
@@ -33,6 +33,9 @@ pub enum Request {
         id: String,
     },
     Proxies {
+        id: String,
+    },
+    Connections {
         id: String,
     },
     Overview {
@@ -167,12 +170,15 @@ impl Session {
     }
 
     fn info(&self) -> Value {
-        json!({"installed":true,"id":self.id,"pid":self.child.id(),"name":self.name,"supportsOverview":true})
+        json!({"installed":true,"id":self.id,"pid":self.child.id(),"name":self.name,"supportsOverview":true,"supportsConnections":true})
     }
 
     async fn proxy(&self, op: Request) -> Result<Value> {
         let (id, name) = match &op {
-            Request::Mode { id } | Request::Proxies { id } | Request::Overview { id } => (id, None),
+            Request::Connections { id }
+            | Request::Mode { id }
+            | Request::Proxies { id }
+            | Request::Overview { id } => (id, None),
             Request::Select { id, group, .. } => (id, Some(group)),
             Request::Delay { id, name } => (id, Some(name)),
             _ => bail!("Invalid proxy operation"),
@@ -187,6 +193,7 @@ impl Session {
         let operation = match &op {
             Request::Select { group, name, .. } => Operation::Select { group, name },
             Request::Mode { .. } => Operation::Mode,
+            Request::Connections { .. } => Operation::Connections,
             Request::Overview { .. } => Operation::Overview,
             Request::Delay { name, .. } => Operation::default_delay(name),
             Request::Proxies { .. } => Operation::Proxies,
@@ -199,6 +206,11 @@ impl Session {
             .map_err(|e| anyhow::anyhow!("{e:#}"))?;
         match op {
             Request::Select { .. } => Ok(Value::Null),
+            Request::Connections { .. } => {
+                // Forward only the fields used by the UI.
+                let snapshot: ConnectionsResponse = serde_json::from_slice(&bytes)?;
+                Ok(serde_json::to_value(snapshot)?)
+            }
             Request::Overview { .. } => Ok(serde_json::to_value(serde_json::from_slice::<
                 OverviewSnapshot,
             >(&bytes)?)?),
@@ -283,6 +295,9 @@ impl Host {
             Err(error) => json!({"error":format!("{error:#}")}),
         };
         let mut bytes = serde_json::to_vec(&reply)?;
+        if bytes.len() >= LIMIT {
+            bytes = br#"{"error":"TUN response exceeds the control message limit"}"#.to_vec();
+        }
         bytes.push(b'\n');
         timeout(Duration::from_secs(5), socket.write_all(&bytes)).await??;
         Ok(())

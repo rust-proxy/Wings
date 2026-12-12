@@ -30,6 +30,13 @@ fn main() -> Result<()> {
         Some("--recover-routes") => {
             linux_routes::recover(std::path::Path::new("/var/lib/wings-tun/runtime"))
         }
+        Some("--check-profile") => {
+            let mut args = std::env::args_os().skip(2);
+            let path = PathBuf::from(args.next().context("Missing profile path")?);
+            let tun = args.next().as_deref() == Some(std::ffi::OsStr::new("tun"));
+            SafePaths::install(&std::env::current_dir()?, false)?;
+            check_profile(std::fs::read_to_string(path)?, tun, args.next().is_some())
+        }
         Some("--request") => tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()?
@@ -47,6 +54,63 @@ fn main() -> Result<()> {
         #[cfg(windows)]
         Some("--service") => platform::run(),
         _ => tokio::runtime::Runtime::new()?.block_on(manual(PathBuf::from(arg))),
+    }
+}
+
+// Validate without opening listeners or starting a service.
+fn check_profile(text: String, tun: bool, remote: bool) -> Result<()> {
+    if remote {
+        let doc: serde_json::Value =
+            yaml_serde::from_str(&text).map_err(|_| anyhow::anyhow!("Invalid subscription"))?;
+        anyhow::ensure!(
+            ["proxies", "proxy-groups", "rules"].iter().any(|key| {
+                doc[*key]
+                    .as_array()
+                    .is_some_and(|entries| !entries.is_empty())
+            }) || doc["proxy-providers"]
+                .as_object()
+                .is_some_and(|entries| !entries.is_empty()),
+            "Empty subscription"
+        );
+    }
+    if tun {
+        anyhow::ensure!(text.len() <= 2 * 1024 * 1024, "TUN profile too large");
+        tunnel::config(&text, "wings-check")?;
+    } else {
+        clash_lib::Config::Str(text)
+            .try_parse()
+            .map_err(|e| anyhow::anyhow!("Invalid Clash profile: {e}"))?;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn check_profile_reports_specific_tun_and_manual_errors() {
+        let tun = "proxy-providers: {}\nrules: [\"MATCH,DIRECT\"]\n";
+        let err = check_profile(tun.into(), true, false).unwrap_err();
+        assert!(
+            err.to_string()
+                .contains("Unsupported TUN profile field: proxy-providers"),
+            "unexpected error: {err}"
+        );
+
+        let err = check_profile("mixed-port: [\n".into(), false, false).unwrap_err();
+        assert!(
+            err.to_string().contains("Invalid Clash profile"),
+            "unexpected error: {err}"
+        );
+
+        let err = check_profile("error: expired\n".into(), false, true).unwrap_err();
+        assert!(
+            err.to_string().contains("Empty subscription"),
+            "unexpected error: {err}"
+        );
+
+        assert!(check_profile("rules: [\"MATCH,DIRECT\"]".into(), true, true).is_ok());
     }
 }
 
