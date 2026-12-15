@@ -33,7 +33,7 @@
 | KernelSU WebUI | `kernelsu/webui/App.svelte` | 采样区分未挂载、空闲、读取中和有待处理刷新。一次只发一个请求，切页或隐藏使旧响应失效；多次切换合并到最新页面。 |
 | 流量测试工具 | `ProbeViewModel`、`ProbeStatus` | 每个探针从待测进入运行、完成。界面的忙碌状态取自所有探针，修改输入只使相关结果失效。 |
 
-Android 由目的地的 `repeatOnLifecycle(RESUMED)` 管理轮询，桌面端由页面的 `LaunchedEffect` 管理。两端通过 `ControllerRepository` 访问控制器，UniFFI 类型转换在 `shared/src/controller` 完成。
+Android 由目的地的 `repeatOnLifecycle(RESUMED)` 管理轮询，桌面端由页面的 `LaunchedEffect` 管理。两端通过 `:controller` 模块中的 `ControllerRepository` 访问控制器。该模块负责转换各平台生成的 UniFFI 类型，`:shared` 的业务测试可以独立运行。
 
 ## 回归入口
 

@@ -21,13 +21,20 @@ kotlin {
 
 val desktopJdk = javaToolchains.launcherFor(java.toolchain).map { it.metadata.installationPath }
 
+val desktopNative =
+	configurations.create("desktopNative") {
+		isCanBeConsumed = false
+		isTransitive = false
+	}
+
 dependencies {
+	implementation(project(":controller"))
+	desktopNative(project(path = ":controller", configuration = "desktopNative"))
 	implementation(project(":shared"))
 	implementation(compose.desktop.currentOs)
 	implementation(libs.desktop.material3)
 	implementation(libs.androidx.window.core)
 	implementation(libs.jbr.api)
-	implementation("net.java.dev.jna:jna:5.19.1")
 	implementation(libs.desktop.resources)
 	implementation(libs.kotlinx.serialization.json)
 	testImplementation(kotlin("test-junit"))
@@ -41,7 +48,6 @@ compose.resources {
 ktlint {
 	filter {
 		exclude("**/rs/wings/desktop/resources/**")
-		exclude("**/uniffi/**")
 	}
 }
 
@@ -57,45 +63,25 @@ val generateVersion by tasks.registering {
 
 tasks.processResources {
 	from(generateVersion)
-	from(rootProject.file("android-app/src/main/ic_launcher-playstore.png")) { rename { "wings.png" } }
+	from(rootProject.file("assets/wings.png"))
 }
 
 val workspace = rootProject.layout.projectDirectory.dir("rust")
 val isWindows = System.getProperty("os.name").startsWith("Windows")
 val executable = if (isWindows) "wings-desktop-core.exe" else "wings-desktop-core"
-val cargoTarget = CargoWorkspace.targetDirectory(providers, workspace)
-val controllerLibrary = cargoTarget.map { it.resolve("release/${System.mapLibraryName("wings_controller")}") }
-val coreBinary = cargoTarget.map { it.resolve("release/$executable") }
-val buildDesktopCore by tasks.registering(Exec::class) {
-	workingDir(workspace)
-	environment("RUSTC_BOOTSTRAP", "1")
-	environment("AWS_LC_SYS_PREBUILT_NASM", "1")
-	commandLine("cargo", "build", "--locked", "--release", "-p", "wings-desktop-core", "-p", "wings-controller")
-}
-
-val generatedBindings = layout.buildDirectory.dir("generated/uniffi/kotlin")
-val generateControllerBindings by tasks.registering(Exec::class) {
-	dependsOn(buildDesktopCore)
-	inputs.file(controllerLibrary)
-	inputs.files(workspace.file("Cargo.lock"), workspace.file("wings-controller/uniffi.toml"), workspace.file("wings-bindgen/src/main.rs"))
-	outputs.dir(generatedBindings)
-	workingDir(workspace)
-	doFirst {
-		commandLine("cargo", "run", "--locked", "-p", "wings-bindgen", "--", "generate")
-		args(controllerLibrary.get().absolutePath, "--language", "kotlin", "--no-format", "--metadata-no-deps")
-		args("--out-dir", generatedBindings.get().asFile.absolutePath)
+val coreBinary = CargoWorkspace.targetDirectory(providers, workspace).map { it.resolve("release/$executable") }
+val buildDesktopCore =
+	tasks.register<Exec>("buildDesktopCore") {
+		workingDir(workspace)
+		environment("RUSTC_BOOTSTRAP", "1")
+		environment("AWS_LC_SYS_PREBUILT_NASM", "1")
+		commandLine("cargo", "build", "--locked", "--release", "-p", "wings-desktop-core")
 	}
-}
-
-kotlin.sourceSets.main {
-	kotlin.srcDir(generateControllerBindings)
-	kotlin.srcDir(rootProject.file("shared/src/controller/kotlin"))
-}
 
 val desktopResources = layout.buildDirectory.dir("nativeResources")
 val stageDesktopCore by tasks.registering(Sync::class) {
 	dependsOn(buildDesktopCore)
-	from(controllerLibrary)
+	from(desktopNative)
 	from(coreBinary) { filePermissions { unix("755") } }
 	if (executable.endsWith(".exe")) {
 		// The Rust process loads its own MSVC runtime, independently of the JVM launcher.
@@ -171,7 +157,7 @@ compose.desktop {
 			macOS.bundleID = "rs.wings.desktop"
 			macOS.iconFile.set(project.file("icons/wings.icns"))
 			linux.packageName = "wings"
-			linux.iconFile.set(rootProject.file("android-app/src/main/ic_launcher-playstore.png"))
+			linux.iconFile.set(rootProject.file("assets/wings.png"))
 			windows {
 				iconFile.set(project.file("icons/wings.ico"))
 				// Keep upgrades compatible with the MSI already published on GitHub.

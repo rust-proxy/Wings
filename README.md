@@ -104,6 +104,7 @@ Android、桌面和 iOS 共用 [wings-core 的内核生命周期 API](rust/wings
 | `just generate-bindings` | 每次修改 Rust 后更新 Kotlin 绑定 |
 | `./gradlew --configure-on-demand :shared:jvmTest` | 只用 JDK 25 运行共享业务测试，无需安装 Android SDK 或 Rust 工具链 |
 | `./gradlew :shared:jvmTest :shared:testAndroidHostTest` | 在开发机上运行共享层的 JVM 和 Android 宿主测试 |
+| `./gradlew :controller:jvmTest :controller:testAndroidHostTest` | 分别用桌面和 Android 的 UniFFI 绑定测试控制器适配层。Android 绑定需先运行 `just generate-bindings` 生成 |
 | `just phone` | 构建仅含 `arm64-v8a` 的 Debug APK |
 | `just build` | 构建三架构 Debug APK（Windows 可用 `.\gradlew.bat :android-app:assembleDebug`） |
 | `just module` | 生成三架构模块包 `build/kernelsu/wings-tproxy.zip` |

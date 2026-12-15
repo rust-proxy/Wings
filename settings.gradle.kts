@@ -19,5 +19,6 @@ rootProject.name = "Wings"
 include(":android-app")
 include(":android-bindings")
 include(":shared")
+include(":controller")
 include(":desktop-app")
 include(":traffic-test")

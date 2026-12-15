@@ -20,7 +20,7 @@ This file applies to the entire repository. Before you start, read the [contribu
 | Native libraries and bindings | `android-bindings/` packages the Rust libraries and generated Kotlin bindings. `rust/wings-bindgen/` generates bindings. |
 | Rust workspace | In `rust/`, each directory matches its Cargo package. `wings-core` integrates clash-rs, `wings-android` builds Android's `libwings_core.so`, `wings-controller` exposes the control API, and `wings-desktop-core` runs the desktop proxy and TUN service. |
 | KernelSU | `kernelsu/` builds `wings-tproxy` and its WebUI. Preserve the installed protocol v1 launcher name `clash-tproxy` and entry point `clash_android_tproxy_main`. |
-| Shared logic and desktop | Keep cross-platform Kotlin code under `rs.wings.shared` in `shared/`. The desktop app lives in `desktop-app/`. See the [state and business logic guide](docs/state-and-business-boundaries.md). |
+| Shared logic and desktop | Keep platform-independent Kotlin logic in `shared/` and the UniFFI controller adapter in `controller/`. The desktop app lives in `desktop-app/`. See the [state and business logic guide](docs/state-and-business-boundaries.md). |
 | Build and CI | `gradle/libs.versions.toml` pins Android and Kotlin dependencies and plugins. The [justfile](justfile) defines local tasks. The [CI workflow](.github/workflows/ci.yml) defines build, test, and release steps. |
 
 ## Development conventions

@@ -171,7 +171,6 @@ configurations.configureEach {
 }
 
 android {
-	sourceSets.getByName("main").kotlin.srcDir(rootProject.file("shared/src/controller/kotlin"))
 	ndkVersion = providers.gradleProperty("wingsNdkVersion").get()
 	buildToolsVersion = rootProject.extra["buildToolsVersion"] as String
 	val keystore = env("KEYSTORE_FILE")
@@ -271,6 +270,7 @@ dependencies {
 	implementation(libs.protobuf.lite)
 	implementation(libs.kotlinx.serialization.json)
 	implementation(project(":android-bindings"))
+	implementation(project(":controller"))
 	implementation(project(":shared"))
 	// Kotlin half of `rustls-platform-verifier`; the version is pinned to the
 	// `rustls-platform-verifier-android` crate by the resolution strategy above.

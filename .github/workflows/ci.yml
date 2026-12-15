@@ -135,7 +135,7 @@ jobs:
           fi
 
       - name: Run Kotlin tests
-        run: ./gradlew --build-cache :shared:allTests :android-app:testDebugUnitTest
+        run: ./gradlew --build-cache :shared:allTests :controller:testAndroidHostTest :android-app:testDebugUnitTest
 
       - name: Build emulator test packages
         if: "!startsWith(github.ref, 'refs/tags/')"

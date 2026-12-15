@@ -5,13 +5,14 @@ on:
     branches: [main]
     paths:
       - 'desktop-app/**'
+      - 'controller/**'
       - 'shared/**'
       - 'rust/**'
       - 'gradle/**'
       - 'gradle.properties'
       - '*.gradle.kts'
       - 'buildSrc/**'
-      - 'android-app/src/main/ic_launcher-playstore.png'
+      - 'assets/wings.png'
       - '.github/workflows/desktop.yml'
   workflow_call:
   workflow_dispatch:
@@ -49,7 +50,7 @@ jobs:
         run: git config --global core.longpaths true
       - name: Build and test the desktop distribution
         shell: bash
-        run: ./gradlew --configure-on-demand :desktop-app:test :desktop-app:packageDistributionForCurrentOS
+        run: ./gradlew --configure-on-demand :controller:jvmTest :desktop-app:test :desktop-app:packageDistributionForCurrentOS
       - uses: actions/upload-artifact@v7
         with:
           name: Wings-${{ runner.os }}-${{ runner.arch }}
