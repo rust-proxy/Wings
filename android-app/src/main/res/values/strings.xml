@@ -146,7 +146,7 @@
     <string name="profile_add">添加配置</string>
     <string name="profile_next">下一步</string>
     <string name="profile_local_description">从本机选择 Clash 配置文件，命名后导入。</string>
-    <string name="profile_remote_description">输入订阅链接下载配置，以后可从同一链接更新。</string>
+    <string name="profile_remote_description">输入订阅链接下载配置（上限 8 MiB），以后可从同一链接更新。</string>
     <string name="profile_receive_description">从同一局域网接收配置。Wings 校验通过后导入，附带订阅链接时保存为远程配置，重名时自动编号。</string>
     <string name="profile_config_name">配置名称</string>
     <string name="profile_subscription_url">订阅 URL</string>

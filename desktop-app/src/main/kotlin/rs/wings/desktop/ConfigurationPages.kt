@@ -167,7 +167,7 @@ private fun SubscriptionDialog(
 	var name by remember { mutableStateOf(item?.name.orEmpty()) }
 	var ua by remember { mutableStateOf(item?.userAgent.orEmpty()) }
 	var proxy by remember { mutableStateOf(item?.proxyUrl.orEmpty()) }
-	val validProxy = remember(proxy) { runCatching { parseProxy(proxy) }.isSuccess }
+	val validProxy = remember(proxy) { runCatching { sanitizeProxyUrl(proxy) }.isSuccess }
 	val url = remember { TextFieldState() }
 	val validName = name.isNotBlank() && name.length <= 128
 	AlertDialog(

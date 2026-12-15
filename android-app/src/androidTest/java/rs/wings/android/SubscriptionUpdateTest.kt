@@ -125,6 +125,19 @@ class SubscriptionUpdateTest {
 		}
 
 	@Test
+	fun incompleteAndOversizedSubscriptionsPreserveProfile() =
+		runBlocking {
+			for (status in listOf("206 Partial Content", "200 OK\r\nContent-Range: bytes 0-16/42")) {
+				val failure = runCatching { download(updated, status = status) }.exceptionOrNull()
+				assertNativeError(failure, "expected a complete subscription")
+				assertProfile(original)
+			}
+			val oversized = runCatching { download(updated, contentLength = 8 * 1024 * 1024 + 1) }.exceptionOrNull()
+			assertNativeError(oversized, "Subscription exceeds size limit")
+			assertProfile(original)
+		}
+
+	@Test
 	fun truncatedDownloadPreservesProfile() =
 		runBlocking {
 			val failure = runCatching { download(updated, contentLength = updated.size + 100) }.exceptionOrNull()

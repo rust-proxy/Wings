@@ -1,10 +1,14 @@
 package rs.wings.desktop
 
 import com.sun.net.httpserver.HttpServer
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withTimeout
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
@@ -12,6 +16,8 @@ import java.io.File
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.ServerSocket
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -131,6 +137,14 @@ class DesktopProfilesTest {
 	}
 
 	@Test
+	fun supportedProxySpellingsArePreservedInProfiles() {
+		for (scheme in listOf("socks", "socks5", "socks5h", "http")) {
+			val address = "$scheme://127.0.0.1:9000"
+			assertEquals(address, sanitizeProxyUrl(address))
+		}
+	}
+
+	@Test
 	fun subscriptionCanDownloadThroughLoopbackSocks5() =
 		runBlocking {
 			ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { proxy ->
@@ -164,6 +178,79 @@ class DesktopProfilesTest {
 				val saved = store.subscribe("Test", "http://127.0.0.1:8091/test", false, proxyUrl = address)
 				response.await()
 				assertEquals(address, saved.single().proxyUrl)
+			}
+		}
+
+	@Test
+	fun manualSubscriptionAcceptsMixedPortAndRejectsPartialResponses() {
+		val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+		val partial = AtomicReference<Int?>()
+		val agent = AtomicReference<String>()
+		server.createContext("/") { request ->
+			agent.set(request.requestHeaders.getFirst("User-Agent"))
+			val status = partial.get()
+			val data = (if (status == null) "mixed-port: 7890\n" else "mixed-port: 7891\n").toByteArray()
+			if (status == 200) request.responseHeaders.add("Content-Range", "bytes 0-${data.lastIndex}/42")
+			request.sendResponseHeaders(status ?: 200, data.size.toLong())
+			request.responseBody.use { it.write(data) }
+		}
+		server.start()
+		try {
+			val dir = temp.newFolder()
+			val store = ProfileStore(dir)
+			val url = "http://127.0.0.1:${server.address.port}/"
+			val original = store.subscribe("Test", url, false).single()
+			assertEquals("Wings Desktop", agent.get())
+			assertEquals(original, store.verify(original.id, false).single())
+			val file = File(original.filePath)
+			for (status in listOf(200, 206)) {
+				partial.set(status)
+				assertFails { store.refresh(original.id, false) }
+				assertFails { store.subscribe("Incomplete", url, false) }
+				assertEquals(original, store.load().single())
+				assertEquals("mixed-port: 7890\n", file.readText())
+				assertEquals(setOf("profiles.json", original.id), dir.list()?.toSet())
+				assertEquals(listOf(file), file.parentFile.listFiles()?.toList())
+			}
+		} finally {
+			server.stop(0)
+		}
+	}
+
+	@Test
+	fun cancelledDownloadRemovesUncommittedFiles() =
+		runBlocking {
+			val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+			val started = CompletableDeferred<Unit>()
+			val release = CountDownLatch(1)
+			server.createContext("/") { request ->
+				request.use {
+					it.sendResponseHeaders(200, 0)
+					it.responseBody.write("mixed-port: 7890\n".toByteArray())
+					it.responseBody.flush()
+					started.complete(Unit)
+					release.await(10, TimeUnit.SECONDS)
+				}
+			}
+			server.start()
+			try {
+				val dir = temp.newFolder()
+				val store = ProfileStore(dir)
+				val job =
+					launch {
+						runInterruptible(Dispatchers.IO) {
+							store.subscribe("Cancelled", "http://127.0.0.1:${server.address.port}/", false)
+						}
+					}
+				withTimeout(5000) {
+					started.await()
+					job.cancelAndJoin()
+				}
+				assertTrue(store.load().isEmpty())
+				assertTrue(dir.listFiles()!!.isEmpty())
+			} finally {
+				release.countDown()
+				server.stop(0)
 			}
 		}
 

@@ -15,9 +15,9 @@ use clash_lib::config::{
     safe_paths::SafePaths,
 };
 use std::{
-    io::{self, BufRead, Write},
+    io::{self, BufRead, Read, Write},
     net::{Ipv4Addr, TcpListener},
-    path::PathBuf,
+    path::{Path, PathBuf},
 };
 use wings_core::CoreInstance;
 
@@ -30,11 +30,19 @@ fn main() -> Result<()> {
         Some("--recover-routes") => {
             linux_routes::recover(std::path::Path::new("/var/lib/wings-tun/runtime"))
         }
-        Some("--check-profile") => {
+        Some(command @ ("--check-profile" | "--download-subscription")) => {
             let mut args = std::env::args_os().skip(2);
             let path = PathBuf::from(args.next().context("Missing profile path")?);
-            let tun = args.next().as_deref() == Some(std::ffi::OsStr::new("tun"));
+            let mode = args.next();
+            let tun = mode.as_deref() == Some(std::ffi::OsStr::new("tun"));
             SafePaths::install(&std::env::current_dir()?, false)?;
+            if command == "--download-subscription" {
+                anyhow::ensure!(
+                    tun || mode.as_deref() == Some(std::ffi::OsStr::new("manual")),
+                    "Missing subscription mode"
+                );
+                return download_subscription(&path, tun);
+            }
             check_profile(std::fs::read_to_string(path)?, tun, args.next().is_some())
         }
         Some("--request") => tokio::runtime::Builder::new_current_thread()
@@ -57,21 +65,45 @@ fn main() -> Result<()> {
     }
 }
 
+// The UI owns the profile index. Only write its new, unpublished file.
+fn download_subscription(path: &Path, tun: bool) -> Result<()> {
+    #[derive(serde::Deserialize)]
+    #[serde(rename_all = "camelCase", deny_unknown_fields)]
+    struct Download {
+        url: String,
+        user_agent: String,
+        proxy_url: Option<String>,
+    }
+    let target = path.symlink_metadata()?;
+    anyhow::ensure!(
+        target.is_file() && target.len() == 0,
+        "Expected a new subscription file"
+    );
+    // Never put subscription URLs in process arguments or parser diagnostics.
+    let input: Download = serde_json::from_reader(io::stdin().lock().take(64 * 1024))
+        .map_err(|_| anyhow::anyhow!("Invalid subscription request"))?;
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?
+        .block_on(wings_core::download_subscription(
+            &input.url,
+            path,
+            Some(input.user_agent),
+            input.proxy_url,
+            tun,
+            |text| tunnel::config(text, "wings-check").is_ok(),
+        ))
+        .map_err(anyhow::Error::msg)?;
+    Ok(())
+}
+
 // Validate without opening listeners or starting a service.
 fn check_profile(text: String, tun: bool, remote: bool) -> Result<()> {
     if remote {
-        let doc: serde_json::Value =
-            yaml_serde::from_str(&text).map_err(|_| anyhow::anyhow!("Invalid subscription"))?;
-        anyhow::ensure!(
-            ["proxies", "proxy-groups", "rules"].iter().any(|key| {
-                doc[*key]
-                    .as_array()
-                    .is_some_and(|entries| !entries.is_empty())
-            }) || doc["proxy-providers"]
-                .as_object()
-                .is_some_and(|entries| !entries.is_empty()),
-            "Empty subscription"
-        );
+        wings_core::verify_subscription(&text, tun)?;
+        if !tun {
+            return Ok(());
+        }
     }
     let config = if tun {
         anyhow::ensure!(text.len() <= 2 * 1024 * 1024, "TUN profile too large");
@@ -121,6 +153,18 @@ mod tests {
             dynamic.replace("use:", "proxies:"),
         ] {
             assert!(check_profile(invalid, false, true).is_err());
+        }
+    }
+
+    #[test]
+    fn remote_profiles_must_have_settings_used_by_the_selected_mode() {
+        check_profile("mixed-port: 7890".into(), false, true).unwrap();
+        assert!(check_profile("mixed-port: 7890".into(), true, true).is_err());
+        for tun in [false, true] {
+            check_profile("hosts: {example.test: 127.0.0.1}".into(), tun, true).unwrap();
+            for empty in ["{}", "error: expired", "rules: []", "proxies: []"] {
+                assert!(check_profile(empty.into(), tun, true).is_err());
+            }
         }
     }
 

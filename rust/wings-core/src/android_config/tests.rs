@@ -1,5 +1,19 @@
 use super::*;
 
+#[test]
+fn local_profiles_check_group_dependencies_without_requiring_subscription_fields() {
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join("profile.yaml");
+    std::fs::write(&file, "mode: direct\n").unwrap();
+    verify_config(file.to_str().unwrap()).unwrap();
+    std::fs::write(
+        &file,
+        "proxy-groups: [{name: Group, type: select, proxies: [MISSING]}]",
+    )
+    .unwrap();
+    assert!(verify_config(file.to_str().unwrap()).is_err());
+}
+
 fn vpn() -> ProfileOverride {
     ProfileOverride {
         tun_fd: Some(7),

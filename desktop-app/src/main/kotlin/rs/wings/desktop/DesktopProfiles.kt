@@ -8,20 +8,19 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import rs.wings.shared.model.Profile
 import rs.wings.shared.model.ProfileListJson
 import rs.wings.shared.model.ProfileType
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.InetSocketAddress
-import java.net.Proxy
 import java.net.URI
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.nio.file.attribute.PosixFilePermissions
 import java.util.concurrent.TimeUnit
 
-private const val MAX_DOWNLOAD = 8 * 1024 * 1024
 private const val MAX_VALIDATION_ERROR_BYTES = 4096
 private const val MAX_VALIDATION_ERROR_CHARS = 240
 private const val DEFAULT_USER_AGENT = "Wings Desktop"
@@ -207,29 +206,19 @@ internal class ProfileStore(
 	): List<Profile> {
 		val uri = URI(checkNotNull(profile.url))
 		require(uri.scheme in listOf("https", "http") && uri.host != null && uri.userInfo == null)
-		val proxy = parseProxy(profile.proxyUrl)
-		val userAgent = sanitizeUserAgent(profile.userAgent) ?: DEFAULT_USER_AGENT
+		val request =
+			buildJsonObject {
+				put("url", uri.toString())
+				put("userAgent", sanitizeUserAgent(profile.userAgent) ?: DEFAULT_USER_AGENT)
+				put("proxyUrl", sanitizeProxyUrl(profile.proxyUrl))
+			}
 		ensureDirectory()
 		val folder = downloadFolder(profile)
 		Files.createDirectories(folder.toPath())
 		val file = Files.createTempFile(folder.toPath(), "download-", ".yaml").toFile()
 		val result =
 			try {
-				val connection =
-					(if (proxy != null) uri.toURL().openConnection(proxy) else uri.toURL().openConnection()) as HttpURLConnection
-				try {
-					connection.connectTimeout = 10_000
-					connection.readTimeout = 15_000
-					connection.setRequestProperty("User-Agent", userAgent)
-					check(connection.responseCode == 200)
-					val data = connection.inputStream.use { it.readNBytes(MAX_DOWNLOAD + 1) }
-					require(data.size in 1..MAX_DOWNLOAD)
-					require(connection.contentLengthLong < 0 || connection.contentLengthLong == data.size.toLong())
-					file.writeBytes(data)
-				} finally {
-					connection.disconnect()
-				}
-				validate(file, tun, remote = true)
+				validate(file, tun, remote = true, download = request)
 				val updated = profile.copy(filePath = file.absolutePath, fileSize = file.length(), lastUpdated = System.currentTimeMillis())
 				val next = if (profile.filePath.isEmpty()) listOf(updated) + profiles else profiles.map { if (it.id == profile.id) updated else it }
 				save(next)
@@ -246,10 +235,12 @@ internal class ProfileStore(
 		file: File,
 		tun: Boolean,
 		remote: Boolean,
+		download: JsonObject? = null,
 	) {
 		if (!file.isFile) throw ProfileValidationException(label("missingProfile"))
-		val args = mutableListOf(DesktopCore.bundledFile().absolutePath, "--check-profile", file.absolutePath, if (tun) "tun" else "manual")
-		if (remote) args += "remote"
+		val command = if (download == null) "--check-profile" else "--download-subscription"
+		val args = mutableListOf(DesktopCore.bundledFile().absolutePath, command, file.absolutePath, if (tun) "tun" else "manual")
+		if (remote && download == null) args += "remote"
 		val process =
 			ProcessBuilder(args)
 				.directory(file.parentFile)
@@ -270,11 +261,12 @@ internal class ProfileStore(
 				start()
 			}
 		try {
-			val completed = process.waitFor(15, TimeUnit.SECONDS)
-			if (!completed) {
-				process.destroyForcibly()
-				throw IllegalStateException(label("invalidProfile"))
+			// Subscription URLs and download options must never appear in the command line.
+			process.outputStream.bufferedWriter(Charsets.UTF_8).use {
+				if (download != null) it.write("$download\n")
 			}
+			val timeout = if (download == null) 15L else 60L
+			check(process.waitFor(timeout, TimeUnit.SECONDS)) { label("invalidProfile") }
 			reader.join(1000)
 			if (process.exitValue() != 0) {
 				val detail = extractValidationDetail(stderrBytes.decodeToString())
@@ -284,7 +276,8 @@ internal class ProfileStore(
 				throw IllegalStateException(label("invalidProfile"))
 			}
 		} finally {
-			if (process.isAlive) process.destroyForcibly()
+			// Wait for a cancelled download to release its file before the caller removes it.
+			if (process.isAlive) process.destroyForcibly().onExit().join()
 		}
 	}
 }
@@ -303,23 +296,12 @@ internal fun sanitizeUserAgent(userAgent: String?): String? {
 
 internal fun sanitizeProxyUrl(proxyUrl: String?): String? {
 	val trimmed = proxyUrl?.trim()?.takeIf(String::isNotEmpty) ?: return null
-	parseProxy(trimmed)
-	return trimmed
-}
-
-internal fun parseProxy(proxyUrl: String?): Proxy? {
-	val trimmed = proxyUrl?.trim()?.takeIf(String::isNotEmpty) ?: return null
 	require(trimmed.none(Char::isISOControl))
 	val uri = URI(trimmed)
 	require(uri.host != null && uri.port in 1..65535 && uri.userInfo == null)
 	require(uri.path.orEmpty() in listOf("", "/") && uri.query == null && uri.fragment == null)
-	val type =
-		when (uri.scheme?.lowercase()) {
-			"http" -> Proxy.Type.HTTP
-			"socks", "socks5", "socks5h" -> Proxy.Type.SOCKS
-			else -> throw IllegalArgumentException("Unsupported proxy scheme")
-		}
-	return Proxy(type, InetSocketAddress.createUnresolved(uri.host, uri.port))
+	require(uri.scheme?.lowercase() in listOf("http", "socks", "socks5", "socks5h"))
+	return trimmed
 }
 
 private val webAddress = Regex("""https?://\S+""", RegexOption.IGNORE_CASE)

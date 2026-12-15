@@ -19,8 +19,16 @@ static GLOBAL: ::mimalloc::MiMalloc = ::mimalloc::MiMalloc;
 #[cfg(any(target_os = "android", test))]
 mod android_config;
 wings_controller::uniffi_reexport_scaffolding!();
-#[cfg(any(target_os = "android", test))]
+#[cfg(any(
+    target_os = "android",
+    windows,
+    target_os = "linux",
+    target_os = "macos",
+    test
+))]
 mod download;
+#[cfg(any(windows, target_os = "linux", target_os = "macos"))]
+pub use download::{download_subscription, verify_subscription};
 #[cfg(target_os = "android")]
 mod initialization;
 #[cfg(target_os = "android")]

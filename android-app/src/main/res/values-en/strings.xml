@@ -167,7 +167,7 @@
     <string name="profile_add">Add profile</string>
     <string name="profile_next">Next</string>
     <string name="profile_local_description">Choose a Clash configuration file on this device and give it a name to import it.</string>
-    <string name="profile_remote_description">Download a profile from a subscription URL. You can update it later using the same URL.</string>
+    <string name="profile_remote_description">Download a profile (up to 8 MiB) from a subscription URL. You can update it later using the same URL.</string>
     <string name="profile_receive_description">Receive a profile on the same network. Wings validates it before import. An included subscription URL makes it a remote profile. Duplicate names are numbered.</string>
     <string name="profile_config_name">Profile Name</string>
     <string name="profile_subscription_url">Subscription URL</string>
