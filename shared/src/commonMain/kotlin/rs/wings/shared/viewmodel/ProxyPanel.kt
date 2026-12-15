@@ -183,8 +183,7 @@ class ProxyPanel(
 					throw e
 				} catch (e: Exception) {
 					if (!retryOnFailure) throw e
-					// The service can announce startup before its controller socket is ready.
-					// A ready controller never pays this delay when returning to the tab.
+					// Retry a transient first read only. The host already verified readiness.
 					delay(1000)
 					repository.getProxies()
 				}

@@ -18,7 +18,7 @@ cc = "1"
 [dependencies]
 clash-lib.workspace = true
 futures-util = "0.3"
-tokio = { version = "1", features = ["macros", "rt", "sync"] }
+tokio = { version = "1", features = ["macros", "rt", "sync", "time"] }
 tokio-util = { version = "0.7", features = ["rt"] }
 
 thiserror = "2"

@@ -51,6 +51,7 @@ import rs.wings.desktop.resources.lan
 import rs.wings.desktop.resources.memory
 import rs.wings.desktop.resources.power_settings_new
 import rs.wings.shared.data.Overview
+import rs.wings.shared.service.SessionFailure
 import rs.wings.shared.service.VpnSessionState
 import rs.wings.shared.service.coreReadyChanges
 import rs.wings.shared.viewmodel.pollWhileServiceRunning
@@ -241,6 +242,7 @@ private fun PowerCard(
 							VpnSessionState.Stopped -> "stopped"
 							is VpnSessionState.Starting -> "starting"
 							is VpnSessionState.Ready -> "running"
+							is VpnSessionState.Failed -> if (state.reason == SessionFailure.Startup) "startupFailed" else "unexpectedExit"
 						},
 					),
 					style = MaterialTheme.typography.headlineMedium,

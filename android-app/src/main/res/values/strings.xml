@@ -35,6 +35,8 @@
     <string name="stat_download">总下载量</string>
     <string name="stat_upload">总上传量</string>
     <string name="proxy_starting">正在启动…</string>
+    <string name="proxy_start_failed">启动失败</string>
+    <string name="proxy_unexpected_exit">代理意外退出</string>
     <string name="proxy_service_channel">代理服务</string>
     <string name="proxy_mode">代理模式</string>
     <string name="tproxy_authorization_hint">请先在 KernelSU 管理器中授予 Wings 超级用户权限。退出或强行停止 App 后，TPROXY 会继续运行。要停止代理，请重新打开 App 并在首页停止。</string>

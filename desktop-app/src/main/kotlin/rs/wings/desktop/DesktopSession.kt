@@ -5,13 +5,22 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import rs.wings.shared.service.SessionFailure
 import rs.wings.shared.service.VpnSessionState
 import java.io.File
+
+internal fun TunStatus.sessionState(): VpnSessionState =
+	when {
+		id != null -> VpnSessionState.Ready()
+		error != null -> VpnSessionState.Failed(SessionFailure.UnexpectedExit)
+		else -> VpnSessionState.Stopped
+	}
 
 internal class DesktopSession(
 	private val scope: CoroutineScope,
@@ -51,13 +60,17 @@ internal class DesktopSession(
 			controller = status.id?.let { DesktopController(status) }
 		}
 		active = status.takeIf { it.id != null }
-		state.value = if (active == null) VpnSessionState.Stopped else VpnSessionState.Ready()
+		val next = status.sessionState()
+		// An idle service poll says nothing about a failed manual launch.
+		if (next != VpnSessionState.Stopped || state.value !is VpnSessionState.Failed || error == null) {
+			state.value = next
+		}
 		reportStatusError(status.error)
 	}
 
-	suspend fun observe() {
+	suspend fun observe(readStatus: suspend () -> TunStatus = service::status) {
 		try {
-			attach(service.status())
+			attach(readStatus())
 		} catch (e: CancellationException) {
 			throw e
 		} catch (e: Exception) {
@@ -70,7 +83,7 @@ internal class DesktopSession(
 			if (busy || manual != null || !installed) continue
 			val before = revision
 			try {
-				val status = service.status()
+				val status = readStatus()
 				if (revision == before) attach(status)
 			} catch (e: CancellationException) {
 				throw e
@@ -93,9 +106,10 @@ internal class DesktopSession(
 				throw e
 			} catch (e: Exception) {
 				error = e.localizedMessage
+				if (state.value is VpnSessionState.Starting) state.value = state.value.onCoreExit()
 			} finally {
 				busy = false
-				if (active == null && manual == null) state.value = VpnSessionState.Stopped
+				if (active == null && manual == null && state.value !is VpnSessionState.Failed) state.value = VpnSessionState.Stopped
 			}
 		}
 	}
@@ -125,7 +139,7 @@ internal class DesktopSession(
 		error = null
 		state.value = VpnSessionState.Starting()
 		manual =
-			scope.launch {
+			scope.launch(start = CoroutineStart.LAZY) {
 				try {
 					DesktopCore.bundled().run(profile) { api ->
 						controller = api
@@ -135,12 +149,14 @@ internal class DesktopSession(
 					throw e
 				} catch (e: Exception) {
 					error = e.localizedMessage
+					state.value = state.value.onCoreExit()
 				} finally {
 					controller = null
 					manual = null
-					state.value = VpnSessionState.Stopped
+					if (state.value !is VpnSessionState.Failed) state.value = VpnSessionState.Stopped
 				}
 			}
+		manual?.start()
 	}
 
 	fun stop() =

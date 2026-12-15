@@ -1,15 +1,19 @@
 package rs.wings.desktop
 
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
+import rs.wings.shared.service.SessionFailure
+import rs.wings.shared.service.VpnSessionState
 import java.io.IOException
 import java.net.InetAddress
 import java.net.ServerSocket
@@ -26,6 +30,42 @@ class DesktopCoreTest {
 
 	private val core = DesktopCore.bundled()
 	private val loopback = InetAddress.getByName("127.0.0.1")
+
+	@Test
+	fun failedLaunchCanRestartAndStopCleanly() =
+		runBlocking {
+			withTimeout(20_000) {
+				val session = DesktopSession(this)
+				val observer = launch(start = CoroutineStart.UNDISPATCHED) { session.observe { TunStatus(installed = false) } }
+				try {
+					val file = temp.newFile("session.yaml")
+					file.writeText("mixed-port: [")
+					session.start(file, false, "test")
+					val failed = session.state.first { it is VpnSessionState.Failed }
+					assertEquals(VpnSessionState.Failed(SessionFailure.Startup), failed)
+					assertTrue(!failed.running && !failed.coreReady)
+					val port = ServerSocket(0, 1, loopback).use { it.localPort }
+					file.writeText("mixed-port: $port\nbind-address: 127.0.0.1\nrules: [\"MATCH,DIRECT\"]")
+					session.start(file, false, "test")
+					session.state.first { it.coreReady }
+					checkNotNull(session.controller).checkReady()
+					session.stop()
+					session.state.first { it == VpnSessionState.Stopped }
+					assertEquals(null, session.error)
+				} finally {
+					observer.cancelAndJoin()
+					session.closeWindow()
+				}
+			}
+		}
+
+	@Test
+	fun tunStatusDistinguishesWorkerFailureFromCleanStop() {
+		val idle = TunStatus(installed = true)
+		assertEquals(VpnSessionState.Stopped, idle.sessionState())
+		assertEquals(VpnSessionState.Ready(), idle.copy(id = "active").sessionState())
+		assertEquals(VpnSessionState.Failed(SessionFailure.UnexpectedExit), idle.copy(error = "worker exited").sessionState())
+	}
 
 	@Test
 	fun profileCanRouteSwitchAndRestart() =

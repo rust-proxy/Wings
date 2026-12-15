@@ -50,8 +50,14 @@ internal class AndroidVpnController(
 	private var restarting: Deferred<VpnStartResult>? = null
 	private val native = NativeTproxy(context, scope)
 	override val session =
-		combine(proxy.state, native.state) { vpn, root -> if (root.running) root else vpn }
-			.stateIn(scope, SharingStarted.Eagerly, native.state.value)
+		combine(proxy.state, native.state) { vpn, root ->
+			when {
+				root.running -> root
+				vpn.running -> vpn
+				context.getSharedPreferences("settings", Context.MODE_PRIVATE).getBoolean(NativeTproxy.MODE_KEY, false) -> root
+				else -> vpn
+			}
+		}.stateIn(scope, SharingStarted.Eagerly, native.state.value)
 
 	override fun attach() {
 		proxy.attach()
@@ -147,7 +153,7 @@ internal class AndroidVpnController(
 		if (native.state.value.running) {
 			native.enqueue(TproxyAction.Stop)
 		} else {
-			context.startService(Intent(context, TunService::class.java).setAction(ProxyServiceSession.STOP))
+			proxy.stop()
 		}
 	}
 }

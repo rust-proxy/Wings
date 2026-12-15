@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import rs.wings.android.R
 import rs.wings.android.formatSize
 import rs.wings.shared.data.MemoryUsage
+import rs.wings.shared.service.SessionFailure
 import rs.wings.shared.service.VpnSessionState
 
 @Composable
@@ -79,6 +80,11 @@ internal fun VpnStatusCard(
 							when (session) {
 								is VpnSessionState.Starting -> R.string.proxy_starting
 								is VpnSessionState.Ready -> R.string.stat_vpn_running
+								is VpnSessionState.Failed ->
+									when (session.reason) {
+										SessionFailure.Startup -> R.string.proxy_start_failed
+										SessionFailure.UnexpectedExit -> R.string.proxy_unexpected_exit
+									}
 								VpnSessionState.Stopped -> R.string.stat_vpn_stopped
 							},
 						),

@@ -173,7 +173,10 @@ async fn serve(config: Session) -> Result<()> {
         let mut phase = ListenerPhase::Starting;
         loop {
             let (mut peer, _) = tokio::select! {
-                _ = core.await_stopped() => eyre::bail!("Core exited"),
+                result = core.await_stopped() => {
+                    result?;
+                    eyre::bail!("Core exited");
+                }
                 Some(result) = dns_listeners.join_next(), if !dns_listeners.is_empty() => {
                     result??;
                     eyre::bail!("TCP DNS listener stopped");
@@ -190,10 +193,19 @@ async fn serve(config: Session) -> Result<()> {
                 continue;
             };
             match request {
-                b'A' if uid == 0 => phase = ListenerPhase::Ready,
+                b'A' if uid == 0 => {
+                    // The manager waits 6.5 s for a reply. Leave it in charge of
+                    // rolling back its rules if the controller never comes up.
+                    if matches!(
+                        timeout(Duration::from_secs(5), core.await_ready()).await,
+                        Ok(Ok(()))
+                    ) {
+                        phase = ListenerPhase::Ready;
+                    }
+                }
                 b'X' if uid == 0 => {
                     core.shutdown();
-                    timeout(Duration::from_secs(5), core.await_stopped()).await?;
+                    timeout(Duration::from_secs(5), core.await_stopped()).await??;
                     let _ = peer.write_all(b"STOPPED\n").await;
                     break;
                 }

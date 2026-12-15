@@ -18,6 +18,7 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 import rs.wings.shared.data.ProxyInfo
 import rs.wings.shared.data.ProxyRepository
+import rs.wings.shared.service.SessionFailure
 import rs.wings.shared.service.VpnSessionState
 import rs.wings.shared.viewmodel.PanelAction
 import rs.wings.shared.viewmodel.PanelError
@@ -36,6 +37,27 @@ class ProxyPanelTest {
 		repository: ProxyRepository,
 		session: MutableStateFlow<VpnSessionState> = MutableStateFlow(VpnSessionState.Ready()),
 	): ProxyPanel = ProxyPanel(repository, session, backgroundScope)
+
+	@Test
+	fun failedSessionsDoNotPollAndAReadyRetryStartsImmediately() =
+		runTest {
+			val vpn = MutableStateFlow<VpnSessionState>(VpnSessionState.Starting(7890))
+			val repository = FakeProxies()
+			val panel = panel(repository, vpn)
+			val observing = backgroundScope.launch { panel.observe() }
+			runCurrent()
+			vpn.value = VpnSessionState.Failed(SessionFailure.Startup)
+			runCurrent()
+			assertFalse(vpn.value.running)
+			assertEquals(0, repository.loads)
+			vpn.value = VpnSessionState.Ready()
+			runCurrent()
+			assertEquals(1, repository.loads)
+			vpn.value = VpnSessionState.Failed(SessionFailure.UnexpectedExit)
+			runCurrent()
+			assertEquals(PanelUiState(), panel.uiState.value)
+			observing.cancelAndJoin()
+		}
 
 	@Test
 	fun firstPanelFrameIsLoadingAndReadyControllerLoadsWithoutDelay() =

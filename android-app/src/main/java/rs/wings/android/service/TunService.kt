@@ -13,9 +13,12 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import rs.wings.android.R
+import uniffi.wings_core.ClashInstanceInterface
 import uniffi.wings_core.ProfileOverride
+import uniffi.wings_core.SessionException
 import uniffi.wings_core.runClash
 
 // Android defaults to all apps if no addAllowedApplication call succeeds.
@@ -119,13 +122,32 @@ class TunService : VpnService() {
 				ParcelFileDescriptor.adoptFd(fd).close()
 				throw e
 			}
-		try {
-			currentCoroutineContext().ensureActive()
-			ready(clash.mixedPort().toInt())
-			clash.awaitStopped()
-		} finally {
-			clash.shutdown()
-			clash.close()
+		clash.use { it.runVpn(ready) }
+	}
+}
+
+internal suspend fun ClashInstanceInterface.runVpn(ready: (Int) -> Unit) {
+	var stopped = false
+	try {
+		currentCoroutineContext().ensureActive()
+		awaitReady()
+		currentCoroutineContext().ensureActive()
+		ready(mixedPort().toInt())
+		awaitStopped()
+		stopped = true
+	} finally {
+		shutdown()
+		if (!stopped) {
+			// Startup can time out with a live kernel. Wait for TUN cleanup before exiting.
+			withContext(NonCancellable) {
+				withTimeoutOrNull(5_000) {
+					try {
+						awaitStopped()
+					} catch (_: SessionException) {
+						// Preserve the original startup, exit or cancellation result.
+					}
+				}
+			}
 		}
 	}
 }

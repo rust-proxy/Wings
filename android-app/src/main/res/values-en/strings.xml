@@ -36,6 +36,8 @@
     <string name="stat_download">Total Download</string>
     <string name="stat_upload">Total Upload</string>
     <string name="proxy_starting">Starting…</string>
+    <string name="proxy_start_failed">Failed to start</string>
+    <string name="proxy_unexpected_exit">Proxy exited unexpectedly</string>
     <string name="proxy_service_channel">Proxy service</string>
     <string name="proxy_mode">Proxy mode</string>
     <string name="tproxy_authorization_hint">Grant Wings superuser access in KernelSU Manager. TPROXY keeps running after you exit or force-stop the app. Reopen the app to stop the proxy.</string>

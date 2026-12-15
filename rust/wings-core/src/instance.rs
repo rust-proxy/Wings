@@ -1,16 +1,18 @@
-use crate::CoreInstance;
 use crate::{
-    EyreError,
+    CoreInstance, EyreError,
     android_config::{AndroidConfig, ProfileOverride, build_config},
+    runtime::SessionError,
 };
 use clash_lib::config::def::Config as ConfigDef;
-use std::{net::SocketAddr, path::PathBuf, sync::Arc};
-use tracing::{error, info};
+use std::{net::SocketAddr, path::PathBuf, sync::Arc, time::Duration};
+use tracing::info;
+use wings_controller::ClashController;
 
 #[derive(uniffi::Object)]
 pub struct ClashInstance {
     mixed_port: u16,
     core: CoreInstance,
+    controller: Arc<ClashController>,
 }
 
 #[uniffi::export(async_runtime = "tokio")]
@@ -20,10 +22,14 @@ impl ClashInstance {
         self.mixed_port
     }
 
-    pub async fn await_stopped(&self) {
-        if let Err(error) = self.core.await_stopped().await {
-            error!("clash-rs exited: {error}");
-        }
+    pub async fn await_ready(&self) -> Result<(), SessionError> {
+        self.core
+            .await_controller(&self.controller, Duration::from_secs(20))
+            .await
+    }
+
+    pub async fn await_stopped(&self) -> Result<(), SessionError> {
+        self.core.await_shutdown().await
     }
 
     /// Shut down clash-rs and cancel the background task
@@ -60,11 +66,18 @@ pub(crate) async fn start_android_core(
         &over,
         tproxy_dns,
     )?;
-    info!(config_path, tun_fd = ?over.tun_fd, "Starting Android core");
+    let socket = config
+        .general
+        .controller
+        .external_controller_ipc
+        .clone()
+        .ok_or_else(|| eyre::eyre!("Missing Android controller socket"))?;
+    info!(tun_fd = ?over.tun_fd, "Starting Android core");
 
     Ok((
         Arc::new(ClashInstance {
             mixed_port,
+            controller: ClashController::new(socket),
             core: CoreInstance::start(config, work_dir),
         }),
         tcp_dns,

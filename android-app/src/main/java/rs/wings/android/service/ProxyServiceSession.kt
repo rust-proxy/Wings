@@ -17,6 +17,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -62,7 +63,7 @@ internal class ProxyServiceSession(
 
 	private fun sendState() {
 		try {
-			observer?.send(Message.obtain(null, ProxySession.STATE, status.wireCode, status.mixedPort ?: 0))
+			observer?.send(Message.obtain(null, ProxySession.STATE, status.wireCode, status.wirePort))
 		} catch (_: RemoteException) {
 			observer = null
 		}
@@ -75,6 +76,8 @@ internal class ProxyServiceSession(
 		}
 		val policy = Service.START_STICKY
 		if (job != null) return policy
+		status = VpnSessionState.Starting()
+		sendState()
 		try {
 			val notification = NotificationHelper.createNotification(service)
 			if (Build.VERSION.SDK_INT >= 34) {
@@ -84,11 +87,11 @@ internal class ProxyServiceSession(
 			}
 		} catch (e: RuntimeException) {
 			Log.e("clash", "Could not start foreground service", e)
+			status = status.onCoreExit()
+			sendState()
 			service.stopSelf()
 			return Service.START_NOT_STICKY
 		}
-		status = VpnSessionState.Starting()
-		sendState()
 		job =
 			CoroutineScope(Dispatchers.Main).launch(start = CoroutineStart.UNDISPATCHED) {
 				try {
@@ -115,9 +118,9 @@ internal class ProxyServiceSession(
 				} catch (e: CancellationException) {
 					throw e
 				} catch (e: Exception) {
-					Log.e("clash", "Proxy startup or session failed", e)
+					Log.e("clash", "Proxy startup or session failed (${e.javaClass.simpleName})")
 				} finally {
-					status = VpnSessionState.Stopped
+					status = status.onCoreExit(requested = !isActive)
 					sendState()
 					service.stopSelf()
 					ProxyDiagnostics.markStopped()

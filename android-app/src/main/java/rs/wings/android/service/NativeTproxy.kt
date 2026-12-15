@@ -180,8 +180,11 @@ internal class NativeTproxy(
 
 	private suspend fun query() = withContext(Dispatchers.IO) { TproxySocket.request(control, Process.myUid()) }
 
-	private fun report(status: NativeStatus?) {
-		snapshot.value = status?.session ?: VpnSessionState.Stopped
+	private fun report(
+		status: NativeStatus?,
+		stopping: Boolean = false,
+	) {
+		snapshot.value = status?.session ?: if (stopping) VpnSessionState.Stopped else snapshot.value.onCoreExit()
 	}
 
 	suspend fun change(
@@ -199,13 +202,21 @@ internal class NativeTproxy(
 			val status = query()
 			check(if (action == TproxyAction.Stop) status == null else status?.ready == true)
 			recordRequest(if (status == null) NativeRequest.Idle else NativeRequest.Requested)
-			report(status)
+			report(status, stopping = action == TproxyAction.Stop)
 		} catch (e: CancellationException) {
 			throw e
 		} catch (e: Exception) {
-			report(query())
-			Log.e("ClashTproxy", "Native session operation failed", e)
-			throw e
+			val remaining =
+				try {
+					query()
+				} catch (cancelled: CancellationException) {
+					throw cancelled
+				} catch (_: Exception) {
+					null
+				}
+			report(remaining, stopping = action == TproxyAction.Stop)
+			Log.e("ClashTproxy", "Native session operation failed (${e.javaClass.simpleName})")
+			throw IOException(context.getString(R.string.tproxy_failed), e)
 		}
 	}
 

@@ -1,10 +1,26 @@
 use clash_lib::config::RuntimeConfig;
 use futures_util::future::{BoxFuture, FutureExt, Shared};
+#[cfg(any(target_os = "android", test))]
+use std::time::Duration;
 use std::{error::Error, sync::Arc};
 use tokio::sync::broadcast;
 use tokio_util::sync::CancellationToken;
 
 type Exit = Result<(), Arc<dyn Error + Send + Sync>>;
+
+/// Keep kernel errors (which can contain configuration data) inside the host.
+#[cfg(any(target_os = "android", test))]
+#[derive(Debug, PartialEq, thiserror::Error, uniffi::Error)]
+pub enum SessionError {
+    #[error("Proxy startup failed")]
+    StartupFailed,
+    #[error("Proxy stopped before becoming ready")]
+    StoppedBeforeReady,
+    #[error("Timed out waiting for the proxy controller")]
+    ReadyTimeout,
+    #[error("Proxy exited unexpectedly")]
+    UnexpectedExit,
+}
 
 /// One running kernel. Clones observe and stop the same instance.
 #[derive(Clone)]
@@ -47,11 +63,93 @@ impl CoreInstance {
     pub async fn await_stopped(&self) -> Exit {
         self.exit.clone().await
     }
+
+    #[cfg(any(target_os = "android", test))]
+    pub(crate) async fn await_controller(
+        &self,
+        controller: &wings_controller::ClashController,
+        limit: Duration,
+    ) -> Result<(), SessionError> {
+        use tokio::time::sleep;
+
+        // Race even an unresponsive controller against exit, cancellation and the deadline.
+        tokio::select! {
+            biased;
+            result = self.await_stopped() => Err(match result {
+                Err(_) => SessionError::StartupFailed,
+                Ok(()) => SessionError::StoppedBeforeReady,
+            }),
+            _ = self.stop.cancelled() => Err(SessionError::StoppedBeforeReady),
+            _ = sleep(limit) => Err(SessionError::ReadyTimeout),
+            _ = async {
+                while controller.check_ready().await.is_err() {
+                    sleep(Duration::from_millis(100)).await;
+                }
+            } => Ok(()),
+        }
+    }
+
+    #[cfg(any(target_os = "android", test))]
+    pub(crate) async fn await_shutdown(&self) -> Result<(), SessionError> {
+        match self.await_stopped().await {
+            Ok(()) if self.stop.is_cancelled() => Ok(()),
+            _ => Err(SessionError::UnexpectedExit),
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use wings_controller::ClashController;
+
+    #[tokio::test]
+    async fn readiness_waits_for_a_successful_controller_response() {
+        use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+
+        let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0))
+            .await
+            .unwrap();
+        let controller =
+            ClashController::loopback(listener.local_addr().unwrap().port(), String::new());
+        let dir = tempfile::tempdir().unwrap();
+        let config = clash_lib::Config::Str("{}".into()).try_parse().unwrap();
+        let instance = CoreInstance::start(config, dir.path().to_string_lossy().into_owned());
+        let serve = async {
+            for status in ["503 Unavailable", "200 OK"] {
+                let (stream, _) = listener.accept().await.unwrap();
+                let mut reader = BufReader::new(stream);
+                let mut headers = String::new();
+                while !headers.ends_with("\r\n\r\n") {
+                    assert_ne!(reader.read_line(&mut headers).await.unwrap(), 0);
+                }
+                assert!(headers.starts_with("GET /version "));
+                let reply =
+                    format!("HTTP/1.1 {status}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+                reader.get_mut().write_all(reply.as_bytes()).await.unwrap();
+            }
+        };
+        let limit = Duration::from_secs(5);
+        tokio::time::timeout(limit, async {
+            let (result, ()) = tokio::join!(instance.await_controller(&controller, limit), serve);
+            result.unwrap();
+        })
+        .await
+        .unwrap();
+        // The listener is still open, but nobody will answer the next request.
+        assert_eq!(
+            instance
+                .await_controller(&controller, Duration::from_millis(50))
+                .await,
+            Err(SessionError::ReadyTimeout),
+        );
+        instance.shutdown();
+        assert_eq!(
+            instance.await_controller(&controller, limit).await,
+            Err(SessionError::StoppedBeforeReady),
+        );
+        instance.await_shutdown().await.unwrap();
+    }
 
     #[tokio::test]
     async fn stopped_kernel_releases_its_listener_before_restart() {
@@ -100,6 +198,17 @@ mod tests {
         let config = clash_lib::Config::Str(yaml.into()).try_parse().unwrap();
         let dir = tempfile::tempdir().unwrap();
         let instance = CoreInstance::start(config, dir.path().to_string_lossy().into_owned());
+        let controller = ClashController::new("unused.sock".into());
+        assert_eq!(
+            instance
+                .await_controller(&controller, Duration::from_secs(5))
+                .await,
+            Err(SessionError::StartupFailed),
+        );
+        assert_eq!(
+            instance.await_shutdown().await,
+            Err(SessionError::UnexpectedExit)
+        );
         let (first, second) = tokio::join!(instance.await_stopped(), instance.await_stopped());
         let error = first.unwrap_err();
         assert!(error.to_string().contains("wings-missing-test-interface"));
