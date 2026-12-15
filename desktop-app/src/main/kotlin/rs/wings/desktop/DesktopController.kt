@@ -37,8 +37,6 @@ internal class DesktopController private constructor(
 		status.supportsConnections,
 	)
 
-	suspend fun getConnectionsSnapshot() = ffiCall { controller.getConnections() }
-
 	suspend fun getConnections() = getConnectionsSnapshot().connections
 
 	suspend fun checkReady() {

@@ -42,6 +42,7 @@ import rs.wings.shared.service.VpnSessionState
 import rs.wings.shared.viewmodel.PanelAction
 import rs.wings.shared.viewmodel.PanelUiState
 import rs.wings.shared.viewmodel.ProxyDelay
+import rs.wings.shared.viewmodel.sampleTraffic
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.prefs.Preferences
@@ -270,8 +271,14 @@ class DesktopLayoutTest {
 				onNode(hasSetTextAction()).performTextInput("tun")
 				onNodeWithText(target).assertIsDisplayed()
 				onNode(hasSetTextAction()).performTextClearance()
+				runOnIdle { session.value = VpnSessionState.Stopped }
+				onNodeWithText(target).assertDoesNotExist()
+				runOnIdle { session.value = VpnSessionState.Ready() }
+				onNodeWithText(target).assertDoesNotExist()
+				runOnIdle { assertEquals(pausedCount, requests.get()) }
 				onNodeWithText(label("resume")).performClick()
 				waitUntil(timeoutMillis = 5000) { requests.get() > pausedCount }
+				waitUntil(timeoutMillis = 5000) { onAllNodesWithText(target).fetchSemanticsNodes().isNotEmpty() }
 				onNode(hasSetTextAction()).performTextInput("route a")
 				onNodeWithText(target).assertIsDisplayed()
 				onNode(hasSetTextAction()).performTextInput("x")

@@ -28,13 +28,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.StateFlow
+import rs.wings.shared.data.toSnapshot
 import rs.wings.shared.service.VpnSessionState
-import rs.wings.shared.service.coreReadyChanges
-import rs.wings.shared.viewmodel.pollWhileServiceRunning
+import rs.wings.shared.viewmodel.ConnectionsPanel
 import uniffi.wings_controller.Connection
-import uniffi.wings_controller.ConnectionsResponse
 
 @Composable
 internal fun ConnectionsPage(
@@ -48,8 +46,8 @@ internal fun ConnectionsPage(
 			TextButton(onClick = { paused = !paused }) { Text(label(if (paused) "resume" else "pause")) }
 		}
 	}
+	val state by session.collectAsState()
 	if (controller == null) {
-		val state by session.collectAsState()
 		Text(label(if (state.running) "starting" else "stopped"))
 		return
 	}
@@ -57,23 +55,15 @@ internal fun ConnectionsPage(
 		Text(label("connectionsUpgrade"))
 		return
 	}
-	var snapshot by remember(controller) { mutableStateOf<ConnectionsResponse?>(null) }
-	var error by remember(controller) { mutableStateOf<String?>(null) }
-	LaunchedEffect(controller, session, visible, paused) {
-		if (!visible || paused) return@LaunchedEffect
-		pollWhileServiceRunning(session.coreReadyChanges, intervalMillis = 2000) {
-			try {
-				snapshot = controller.getConnectionsSnapshot()
-				error = null
-			} catch (e: CancellationException) {
-				throw e
-			} catch (_: Exception) {
-				snapshot = null
-				error = label("connectionsFailed")
-			}
+	val panel =
+		remember(controller, session, state.coreReady) {
+			ConnectionsPanel(session) { controller.getConnectionsSnapshot().toSnapshot() }
 		}
+	val data by panel.uiState.collectAsState()
+	LaunchedEffect(panel, visible, paused) {
+		if (visible && !paused) panel.observe(retainSnapshot = true)
 	}
-	error?.let { ErrorNotice(it) }
+	if (data.errorMessage != null) ErrorNotice(label("connectionsFailed"))
 	var query by remember { mutableStateOf("") }
 	OutlinedTextField(
 		value = query,
@@ -82,7 +72,7 @@ internal fun ConnectionsPage(
 		singleLine = true,
 		modifier = Modifier.fillMaxWidth(),
 	)
-	val data = snapshot ?: return
+	if (!data.hasSnapshot) return
 	val entries = data.connections
 	val filtered = remember(entries, query) { entries.filter { it.matchesFilter(query.trim()) } }
 	val scroll = rememberLazyListState()

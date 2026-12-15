@@ -12,6 +12,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import rs.wings.shared.model.Profile
+import rs.wings.shared.model.ProfileList
 import rs.wings.shared.model.ProfileListJson
 import rs.wings.shared.model.ProfileType
 import java.io.File
@@ -77,7 +78,7 @@ internal class ProfileStore(
 		val profile =
 			existing?.copy(fileSize = absolute.length())
 				?: Profile(name = absolute.name, filePath = absolute.absolutePath, fileSize = absolute.length())
-		return save(listOf(profile.copy(isActive = true)) + profiles.filterNot { it.id == profile.id }.map { it.copy(isActive = false) })
+		return save(ProfileList(profiles).add(profile, ProfileList.Import.ActivateAndPrepend))
 	}
 
 	fun select(
@@ -88,15 +89,7 @@ internal class ProfileStore(
 		val profile = profiles.single { it.id == id }
 		val file = File(profile.filePath)
 		validate(file, tun, profile.type == ProfileType.REMOTE)
-		return save(
-			profiles.map {
-				if (it.id == id) {
-					it.copy(isActive = true, fileSize = file.length())
-				} else {
-					it.copy(isActive = false)
-				}
-			},
-		)
+		return save(ProfileList(profiles).activate(id, file.length()))
 	}
 
 	fun verify(
@@ -109,7 +102,7 @@ internal class ProfileStore(
 		validate(file, tun, profile.type == ProfileType.REMOTE)
 		val size = file.length()
 		return if (size != profile.fileSize) {
-			save(profiles.map { if (it.id == id) it.copy(fileSize = size) else it })
+			save(checkNotNull(ProfileList(profiles).updateSize(id, size)))
 		} else {
 			profiles
 		}
@@ -120,9 +113,7 @@ internal class ProfileStore(
 		name: String,
 	): List<Profile> {
 		val clean = sanitizeName(name)
-		val profiles = load()
-		val updated = profiles.single { it.id == id }.copy(name = clean)
-		return save(profiles.map { if (it.id == id) updated else it })
+		return save(checkNotNull(ProfileList(load()).rename(id, clean)))
 	}
 
 	fun updateSubscription(
@@ -134,17 +125,13 @@ internal class ProfileStore(
 		val cleanName = sanitizeName(name)
 		val cleanUa = sanitizeUserAgent(userAgent)
 		val cleanProxy = sanitizeProxyUrl(proxyUrl)
-		val profiles = load()
-		val profile = profiles.single { it.id == id && it.type == ProfileType.REMOTE }
-		val updated = profile.copy(name = cleanName, userAgent = cleanUa, proxyUrl = cleanProxy)
-		return save(profiles.map { if (it.id == id) updated else it })
+		return save(checkNotNull(ProfileList(load()).editSubscription(id, cleanName, cleanUa, cleanProxy)))
 	}
 
 	fun remove(id: String): List<Profile> {
-		val profiles = load()
-		val removed = profiles.single { it.id == id }
-		val remaining = save(profiles.filterNot { it.id == id })
-		if (removed.type == ProfileType.REMOTE) deleteDownload(removed)
+		val removal = checkNotNull(ProfileList(load()).remove(id, activateFirst = false))
+		val remaining = save(removal.remaining)
+		if (removal.removed.type == ProfileType.REMOTE && removal.fileUnused) deleteDownload(removal.removed)
 		return remaining
 	}
 
@@ -173,11 +160,11 @@ internal class ProfileStore(
 				filePath = "",
 				url = url.trim(),
 				type = ProfileType.REMOTE,
-				isActive = true,
 				userAgent = cleanUa,
 				proxyUrl = cleanProxy,
 			)
-		return download(profile, load().map { it.copy(isActive = false) }, tun)
+		val next = ProfileList(load()).add(profile, ProfileList.Import.ActivateAndPrepend)
+		return download(profile, next, tun)
 	}
 
 	fun refresh(
@@ -219,15 +206,13 @@ internal class ProfileStore(
 		val result =
 			try {
 				validate(file, tun, remote = true, download = request)
-				val updated = profile.copy(filePath = file.absolutePath, fileSize = file.length(), lastUpdated = System.currentTimeMillis())
-				val next = if (profile.filePath.isEmpty()) listOf(updated) + profiles else profiles.map { if (it.id == profile.id) updated else it }
-				save(next)
+				save(checkNotNull(ProfileList(profiles).downloaded(profile.id, file.length(), file.absolutePath)))
 			} catch (e: Exception) {
 				file.delete()
 				folder.delete()
 				throw e
 			}
-		if (profile.filePath.isNotEmpty()) deleteDownload(profile)
+		if (profile.filePath.isNotEmpty() && !ProfileList(result).usesFile(profile.filePath)) deleteDownload(profile)
 		return result
 	}
 
@@ -328,7 +313,7 @@ internal class DesktopProfiles(
 ) {
 	var items by mutableStateOf(emptyList<Profile>())
 		private set
-	val selected get() = items.firstOrNull { it.isActive }
+	val selected get() = ProfileList(items).active
 	var busy by mutableStateOf(false)
 		private set
 	private var failure by mutableStateOf<Pair<String, String?>?>(null)

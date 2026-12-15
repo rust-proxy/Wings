@@ -14,7 +14,8 @@
 
 | 工作流 | 状态所有者 | 转换与恢复 |
 | --- | --- | --- |
-| 配置选择与存储 | `ProfileViewModel`、`ProfileStore`、`ProfileListJson` | 从列表的活动标记读取当前配置，兼容仅存路径的旧数据。新导入使用独立路径，同名配置可以并存。Android 与桌面共用 Rust 订阅下载和校验，只接受完整的 HTTP 200 响应，拒绝 Content-Range。上限为 8 MiB，桌面 TUN 为 2 MiB。校验通过后，Android 替换配置文件，桌面切换索引，再删除旧文件。 |
+| 配置选择与存储 | `ProfileList`、`ProfileListJson`、`ProfileViewModel`、`ProfileStore` | 按 ID 操作配置，兼容仅存路径的旧数据。Android 追加导入，删除活动项后选中首项。桌面端将导入项置顶并激活，删除活动项后不自动切换。共享路径仍有配置引用时保留文件。 |
+| 订阅更新 | Rust `download.rs`、`ProfileList.downloaded` | 两端只接受完整的 HTTP 200 响应，拒绝 Content-Range。上限为 8 MiB，桌面 TUN 为 2 MiB。校验通过后，Android 替换配置文件，桌面切换索引，再删除旧文件。按 ID 更新下载信息，保留已有名称和激活状态。 |
 | 配置页对话框 | `ProfileDialog` | 来源选择转入文件命名、添加订阅或局域网传输。更新对话框持有配置 ID。表单随目的地保存，成功关闭对应表单，失败可保留输入并重试。 |
 | 配置校验与下载 | `Verification`、`ProfileDownload` | 校验从空闲进入检查，再给出结果。下载从空闲或失败进入运行，成功带回配置 ID（新增订阅时为空）。只有当前操作可更新进度，跨页面退出应用时仍检查活动下载数。 |
 | LocalSend 权限与 UI | `LanPermission`、`ProfileTransfer.Run`、`TransferPhase` | 授权请求记录接收或发送的配置 ID。打开会话后发现设备，再查找、发送、决定是否接收或等待文件。撤回只作用于匹配的请求。关闭、超时和重新打开各自清理所属会话；新监听器等待旧监听器释放。 |
@@ -25,18 +26,19 @@
 
 | 工作流 | 状态所有者 | 可观察行为 |
 | --- | --- | --- |
-| 首页概览 | `HomeViewModel`、`pollWhileServiceRunning` | 服务启动状态驱动开关，内核就绪后才轮询。首次等待 1 秒，以后每 3 秒刷新；同一会话切回时先显示缓存。 |
+| 首页概览 | `OverviewPanel` | 页面可见且内核就绪时每 3 秒采样。Android 首次等待 1 秒，同一会话切回时显示缓存并立即刷新。桌面端立即首刷，按实际采样时长计算速率，隐藏或请求失败后重置采样。 |
 | 代理组与测速 | `ProxyPanel`、`PanelLoad`、`ProxyDelay` | 区分停服、等待首载、首载中、已加载、刷新中和失败。失败时保留快照，取消刷新时恢复原状态。首载可重试一次，回到页面保留快照。选择与刷新串行，同一叶子节点的测速去重，取消后恢复前值。 |
-| 连接列表 | `ConnectionRefresh`、`ConnectionsViewModel` | 空闲、加载、失败显式区分。可见且内核就绪时每 2 秒读取一次，隐藏时清空，取消期间返回的旧结果不能回写。 |
+| 连接列表 | `ConnectionsPanel`、`ConnectionRefresh` | 可见、未暂停且内核就绪时每 2 秒读取一次。Android 隐藏时清空，桌面端暂停时保留上次完成的快照。停服后清空，取消期间返回的旧结果不能回写。 |
 | 设置、应用选择与菜单 | `SettingsDialog`、`AppFilterMode`、`HomeMenu`、`ProfileCardMenu` | 每处只展示当前菜单或对话框。应用列表的未加载与加载完毕（含空列表）可区分。筛选草稿、开关及手动缩放值可独立编辑。「仅选中的应用」不能保存空列表，启动时若选中的应用已全部卸载则中止 VPN。 |
 | KernelSU WebUI | `kernelsu/webui/App.svelte` | 采样区分未挂载、空闲、读取中和有待处理刷新。一次只发一个请求，切页或隐藏使旧响应失效；多次切换合并到最新页面。 |
 | 流量测试工具 | `ProbeViewModel`、`ProbeStatus` | 每个探针从待测进入运行、完成。界面的忙碌状态取自所有探针，修改输入只使相关结果失效。 |
 
-轮询由目的地的 `repeatOnLifecycle(RESUMED)` 持有，业务数据访问经 `OverviewRepository`、`ProxyRepository` 和 `ConnectionsRepository` 进入控制器。独立的用户偏好、表单草稿以及 Android 自身持有的 Activity 生命周期继续由各自的所有者管理。
+Android 由目的地的 `repeatOnLifecycle(RESUMED)` 管理轮询，桌面端由页面的 `LaunchedEffect` 管理。两端通过 `ControllerRepository` 访问控制器，UniFFI 类型转换在 `shared/src/controller` 完成。
 
 ## 回归入口
 
-- `PageStateTest`、`ProxyPanelTest` 和 `ServicePollingTest` 覆盖服务消息、授权回调、页面恢复、停服、刷新失败和取消后的迟到结果。
+- `OverviewPanelTest`、`ConnectionsPanelTest`、`ProxyPanelTest` 和 `ServicePollingTest` 覆盖页面恢复、停服、刷新失败和取消后的迟到结果。`PageStateTest` 和 `DesktopLayoutTest` 验证平台接入。
+- `ProfileListTest` 和 `DesktopProfilesTest` 覆盖导入顺序、激活与删除策略、更新时保留已有配置。
 - `SubscriptionUpdateTest` 在 Android 上经本地 HTTP 服务调用原生订阅接口，检查成功替换、失败保留旧文件、同名导入和重试。
 - `ProfileTransferTest` 在具有 IPv4 局域网的 Android 设备上检查连续重开 LocalSend 后的会话所有权与监听端口。
 - 配置持久化、APK 清单选择、设备 ABI 和崩溃栈解析另有对应的 JVM 测试；VPN 数据面及 KernelSU 规则需要设备验证。

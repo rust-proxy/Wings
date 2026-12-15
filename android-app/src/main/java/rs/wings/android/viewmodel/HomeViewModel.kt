@@ -6,12 +6,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import rs.wings.android.R
 import rs.wings.android.data.AppData
@@ -20,8 +18,7 @@ import rs.wings.android.service.VpnStartResult
 import rs.wings.shared.data.Overview
 import rs.wings.shared.data.OverviewRepository
 import rs.wings.shared.service.VpnSessionState
-import rs.wings.shared.service.coreReadyChanges
-import rs.wings.shared.viewmodel.pollWhileServiceRunning
+import rs.wings.shared.viewmodel.OverviewPanel
 
 data class HomeUiState(
 	val session: VpnSessionState = VpnSessionState.Stopped,
@@ -64,8 +61,11 @@ class HomeViewModel(
 ) : ViewModel() {
 	constructor(savedState: SavedStateHandle) : this(AppData.core, AppData.vpn, savedState)
 
-	private val state = MutableStateFlow(HomeUiState(session = vpn.session.value))
-	val uiState = state.asStateFlow()
+	private val panel = OverviewPanel(vpn.session, viewModelScope, initialDelayMillis = 1000, retainSnapshot = true)
+	val uiState =
+		panel.uiState
+			.map { HomeUiState(it.session, snapshot = it.sample?.totals) }
+			.stateIn(viewModelScope, SharingStarted.Eagerly, HomeUiState(session = vpn.session.value))
 	private val effectChannel = Channel<HomeEffect>(Channel.BUFFERED)
 	private var pendingPermission: VpnPermission?
 		get() = savedState["vpn-permission"]
@@ -73,17 +73,6 @@ class HomeViewModel(
 			savedState["vpn-permission"] = value
 		}
 	val effects = effectChannel.receiveAsFlow()
-
-	init {
-		// Keep service state current while hidden without polling the controller.
-		viewModelScope.launch {
-			vpn.session.collect { session ->
-				state.update { current ->
-					if (session.coreReady) current.copy(session = session) else HomeUiState(session = session)
-				}
-			}
-		}
-	}
 
 	fun onAction(action: HomeAction) {
 		when (action) {
@@ -133,27 +122,8 @@ class HomeViewModel(
 
 	/** The resumed destination owns this collection, including in-flight FFI requests. */
 	suspend fun observe() {
-		pollWhileServiceRunning(
-			vpn.session.coreReadyChanges,
-			intervalMillis = 3000,
-			initialDelayMillis = { if (state.value.hasLoadedOverview) 0L else 1000L },
-			refresh = ::refreshOverview,
-		)
-	}
-
-	private suspend fun refreshOverview() {
-		try {
-			val overview = overviewRepository.getOverview()
-			currentCoroutineContext().ensureActive()
-			val session = vpn.session.value
-			if (session.coreReady) state.value = HomeUiState(session, snapshot = overview)
-		} catch (e: CancellationException) {
-			throw e
-		} catch (e: Exception) {
-			currentCoroutineContext().ensureActive()
-			if (vpn.session.value.coreReady) {
-				effectChannel.send(HomeEffect.Message(R.string.home_stats_error, e.message ?: e.toString()))
-			}
+		panel.observe(overviewRepository) { e ->
+			effectChannel.send(HomeEffect.Message(R.string.home_stats_error, e.message ?: e.toString()))
 		}
 	}
 }

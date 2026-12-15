@@ -23,8 +23,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,7 +38,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import org.jetbrains.compose.resources.DrawableResource
@@ -53,31 +54,10 @@ import rs.wings.desktop.resources.power_settings_new
 import rs.wings.shared.data.Overview
 import rs.wings.shared.service.SessionFailure
 import rs.wings.shared.service.VpnSessionState
-import rs.wings.shared.service.coreReadyChanges
-import rs.wings.shared.viewmodel.pollWhileServiceRunning
+import rs.wings.shared.viewmodel.OverviewPanel
 import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
 import java.text.NumberFormat
-
-internal data class TrafficSample(
-	val totals: Overview,
-	val timeNanos: Long,
-	val down: Long = 0,
-	val up: Long = 0,
-)
-
-internal fun sampleTraffic(
-	previous: TrafficSample?,
-	current: Overview,
-	now: Long = System.nanoTime(),
-): TrafficSample {
-	if (previous == null) return TrafficSample(current, now)
-	val elapsed = now - previous.timeNanos
-	val down = current.downloadTotal - previous.totals.downloadTotal
-	val up = current.uploadTotal - previous.totals.uploadTotal
-	if (elapsed <= 0 || down < 0 || up < 0) return TrafficSample(current, now)
-	return TrafficSample(current, now, (down * 1e9 / elapsed).toLong(), (up * 1e9 / elapsed).toLong())
-}
 
 @Composable
 internal fun OverviewPage(
@@ -91,24 +71,17 @@ internal fun OverviewPage(
 	onProfile: () -> Unit,
 	onConnections: () -> Unit,
 ) {
-	val state by session.collectAsState()
-	var sample by remember(controller, visible, state.coreReady) { mutableStateOf<TrafficSample?>(null) }
-	var failure by remember(controller) { mutableStateOf<String?>(null) }
-	LaunchedEffect(session, controller, visible, state.coreReady) {
-		if (controller == null || !controller.supportsOverview || !visible || !state.coreReady) return@LaunchedEffect
-		pollWhileServiceRunning(session.coreReadyChanges, intervalMillis = 3000) {
-			try {
-				val current = controller.getOverview()
-				sample = sampleTraffic(sample, current)
-				failure = null
-			} catch (e: CancellationException) {
-				throw e
-			} catch (e: Exception) {
-				sample = null
-				failure = e.localizedMessage ?: e.toString()
+	val overview =
+		key(session, controller) {
+			val scope = rememberCoroutineScope()
+			val panel = remember { OverviewPanel(session, scope) }
+			LaunchedEffect(visible) {
+				if (visible && controller?.supportsOverview == true) panel.observe(controller)
 			}
+			panel.uiState.collectAsState().value
 		}
-	}
+	val state = overview.session
+	val sample = overview.sample
 	val stats = if (state == VpnSessionState.Stopped) Overview() else sample?.totals
 	Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
 		PageHeading(DesktopPage.Overview)
@@ -142,7 +115,7 @@ internal fun OverviewPage(
 				RuntimeValue(Res.drawable.memory, label("memory"), bytes(stats?.memory?.inuse), Modifier.weight(1f))
 			}
 		}
-		failure?.let { ErrorNotice(it.hideUrls()) }
+		overview.failure?.let { ErrorNotice((it.localizedMessage ?: it.toString()).hideUrls()) }
 		if (controller?.supportsOverview == false) Text(label("statsUpgrade"), style = MaterialTheme.typography.bodySmall)
 		Surface(onClick = onProfile, shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
 			Row(

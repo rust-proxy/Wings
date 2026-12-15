@@ -13,6 +13,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -73,6 +74,11 @@ class SubscriptionUpdateTest {
 					val added = vm.profiles.filter { it.id !in previous }
 					assertEquals(2, added.size)
 					assertTrue(added[0].filePath != added[1].filePath)
+					assertEquals(previous.isEmpty(), added[0].isActive)
+					assertFalse(added[1].isActive)
+					vm.renameProfile(app, added[1], "$name-renamed")
+					val reopened = ProfileViewModel(app).profiles.filter { it.id !in previous }
+					assertEquals(listOf(added[0], added[1].copy(name = "$name-renamed")), reopened)
 					assertArrayEquals(original, first.readBytes())
 					assertArrayEquals(updated, File(added[1].filePath).readBytes())
 

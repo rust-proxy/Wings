@@ -21,5 +21,5 @@ class FfiClashRepository(
 	socketPath: String,
 ) : ControllerRepository({ ClashController(socketPath) }),
 	ConnectionsRepository {
-	override suspend fun getConnections(): ConnectionsResponse = ffiCall { controller.getConnections() }
+	override suspend fun getConnections(): ConnectionsResponse = getConnectionsSnapshot()
 }

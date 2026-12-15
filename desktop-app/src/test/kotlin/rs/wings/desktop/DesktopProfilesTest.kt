@@ -40,7 +40,7 @@ class DesktopProfilesTest {
 		assertEquals(migrated, store.select(migrated.id, false).single())
 		val file = temp.newFile("second.yaml").apply { writeText("mixed-port: 7890") }
 		val saved = store.addLocal(file, false)
-		assertEquals(2, store.addLocal(file, false).size)
+		assertEquals(saved, store.addLocal(file, false))
 		assertTrue(saved.first().isActive)
 		file.writeText("mixed-port: [")
 		assertFails { store.addLocal(file, false) }
@@ -48,6 +48,7 @@ class DesktopProfilesTest {
 		store.select(saved.last().id, true)
 		assertTrue(ProfileStore(dir).load().last().isActive)
 		store.remove(saved.last().id)
+		assertEquals(saved.first().copy(isActive = false), ProfileStore(dir).load().single())
 		assertTrue(legacy.isFile)
 		store.remove(saved.first().id)
 		assertTrue(store.load().isEmpty())
@@ -289,13 +290,26 @@ class DesktopProfilesTest {
 			assertFails { store.refresh(original.id, false) }
 			assertEquals(good, file.readText())
 			assertEquals(original, store.load().single())
+			val local = temp.newFile("active.yaml").apply { writeText("mixed-port: 7890") }
+			val active = store.addLocal(local, false).first()
 			body.set("rules: [\"MATCH,REJECT\"]")
-			val updated = store.refresh(original.id, false).single()
+			val refreshed = store.refresh(original.id, false)
+			assertEquals(refreshed, ProfileStore(dir).load())
+			assertEquals(active, refreshed.first())
+			val updated = refreshed.last()
+			assertFalse(updated.isActive)
 			assertEquals(original.id, updated.id)
 			assertEquals(body.get(), File(updated.filePath).readText())
 			assertFalse(file.exists())
-			store.remove(updated.id)
-			assertFalse(File(updated.filePath).exists())
+			// A local entry may still point at the previous download after a refresh.
+			val referenced = File(updated.filePath)
+			val imported = store.addLocal(referenced, false).first()
+			val latest = store.refresh(updated.id, false).last()
+			assertEquals(imported, store.load().first())
+			assertTrue(referenced.isFile)
+			store.remove(latest.id)
+			assertFalse(File(latest.filePath).exists())
+			assertTrue(referenced.isFile)
 		} finally {
 			server.stop(0)
 		}

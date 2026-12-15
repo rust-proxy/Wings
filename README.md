@@ -89,7 +89,7 @@ Windows x64 的 MSI 升级、配置解析和无窗口 TUN 回归分别使用独�
 
 ## 开发
 
-Android 入口 `:android-app` 负责 Compose 页面、ViewModel 生命周期、VPN 服务和 KernelSU，`:android-bindings` 封装 Rust 原生库和 UniFFI 绑定。Android 和 JVM 共用的配置列表读写、代理组选择与测速、VPN 会话状态、页面轮询及界面缩放算法位于 [shared/src/commonMain](shared/src/commonMain/)。两个目标运行同一套[业务回归测试](shared/src/commonTest/)。
+Android 入口 `:android-app` 负责 Compose 页面、ViewModel 生命周期、VPN 服务和 KernelSU，`:android-bindings` 封装 Rust 原生库和 UniFFI 绑定。Android 和桌面端共用的配置列表操作、首页概览采样、连接列表刷新、代理组选择与测速、VPN 会话状态及界面缩放算法位于 [shared/src/commonMain](shared/src/commonMain/)。两个目标运行同一套[业务回归测试](shared/src/commonTest/)。
 
 Android、桌面和 iOS 共用 [wings-core 的内核生命周期 API](rust/wings-core/src/runtime.rs)。桌面普通代理和 TUN worker 直接调用 Rust API。Android 的 `just generate-bindings` 从 `libwings_core.so` 生成 Kotlin 绑定。[wings-controller](rust/wings-controller/) 负责节点切换、测速和统计等控制请求。
 

@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -23,6 +24,7 @@ import rs.wings.android.R
 import rs.wings.android.data.AppData
 import rs.wings.android.ui.snackbar.SnackbarController
 import rs.wings.shared.model.Profile
+import rs.wings.shared.model.ProfileList
 import rs.wings.shared.model.ProfileListJson
 import rs.wings.shared.model.ProfileType
 import uniffi.wings_core.DownloadProgress
@@ -137,7 +139,7 @@ class ProfileViewModel(
 		}
 	}
 
-	val activeProfile: Profile? get() = profiles.firstOrNull { it.isActive }
+	val activeProfile: Profile? get() = ProfileList(profiles).active
 
 	fun displayName(
 		context: Context,
@@ -169,24 +171,27 @@ class ProfileViewModel(
 	}
 
 	private fun saveProfiles(
+		list: List<Profile>,
 		activePath: String? = savedFilePath,
-		list: List<Profile> = profiles,
 	) {
 		prefs.edit {
 			putString("profiles_list", ProfileListJson.encode(list))
 			putString("profile_path", activePath)
 		}
 		savedFilePath = activePath
+		Snapshot.withMutableSnapshot {
+			profiles.clear()
+			profiles.addAll(list)
+		}
 	}
 
 	private fun addProfile(
 		profile: Profile,
 		activateFirst: Boolean = true,
 	) {
-		val entry = profile.copy(isActive = profiles.isEmpty() && activateFirst)
-		val activePath = if (entry.isActive) entry.filePath else savedFilePath
-		saveProfiles(activePath, profiles + entry)
-		profiles.add(entry)
+		val policy = if (activateFirst) ProfileList.Import.ActivateFirst else ProfileList.Import.Append
+		val next = ProfileList(profiles).add(profile, policy)
+		saveProfiles(next, if (next.last().isActive) profile.filePath else savedFilePath)
 	}
 
 	private inline fun <T> withNewProfileFile(
@@ -248,13 +253,16 @@ class ProfileViewModel(
 		val selected = profiles.firstOrNull { it.id == profile.id } ?: return
 		if (selected.isActive) return
 
-		for (index in profiles.indices) {
-			val entry = profiles[index]
-			val active = entry.id == selected.id
-			if (entry.isActive != active) profiles[index] = entry.copy(isActive = active)
-		}
+		applySelection(context, ProfileList(profiles).activate(selected.id), selected)
+	}
+
+	private fun applySelection(
+		context: Context,
+		next: List<Profile>,
+		selected: Profile,
+	) {
 		clearVerificationResult()
-		saveProfiles(activePath = selected.filePath)
+		saveProfiles(next, activePath = selected.filePath)
 
 		viewModelScope.launch {
 			val message = restartVpnForConfigChange(context) ?: context.getString(R.string.profile_activate_success, selected.name)
@@ -266,18 +274,17 @@ class ProfileViewModel(
 		context: Context,
 		profile: Profile,
 	) {
-		val removed = profiles.firstOrNull { it.id == profile.id } ?: return
-		profiles.remove(removed)
+		val removal = ProfileList(profiles).remove(profile.id, activateFirst = true) ?: return
+		val activated = removal.activated
 		when {
-			profiles.isEmpty() -> {
+			removal.remaining.isEmpty() -> {
 				clearVerificationResult()
-				saveProfiles(activePath = null)
+				saveProfiles(removal.remaining, activePath = null)
 			}
-			removed.isActive -> activateProfile(context, profiles.first())
-			else -> saveProfiles()
+			activated != null -> applySelection(context, removal.remaining, activated)
+			else -> saveProfiles(removal.remaining)
 		}
-		// Legacy imports can share a path. Only the last entry owns deletion.
-		if (profiles.none { it.filePath == removed.filePath }) File(removed.filePath).delete()
+		if (removal.fileUnused) File(removal.removed.filePath).delete()
 		SnackbarController.showMessage(
 			getApplication<Application>().getString(R.string.profile_deleted, profile.name),
 		)
@@ -288,14 +295,11 @@ class ProfileViewModel(
 		profile: Profile,
 		newName: String,
 	) {
-		val index = profiles.indexOfFirst { it.id == profile.id }
-		if (index >= 0) {
-			profiles[index] = profiles[index].copy(name = newName)
-			saveProfiles()
-			SnackbarController.showMessage(
-				getApplication<Application>().getString(R.string.profile_renamed),
-			)
-		}
+		val next = ProfileList(profiles).rename(profile.id, newName) ?: return
+		saveProfiles(next)
+		SnackbarController.showMessage(
+			getApplication<Application>().getString(R.string.profile_renamed),
+		)
 	}
 
 	fun verifyCurrentConfig() {
@@ -433,11 +437,7 @@ class ProfileViewModel(
 					is SubscriptionUpdate.Updated -> result.fileSize.toLong()
 					is SubscriptionUpdate.InvalidConfig -> throw InvalidProfile(context.getString(R.string.profile_remote_verify_failed, result.detail))
 				}
-			val index = profiles.indexOfFirst { it.id == profile.id }
-			if (index >= 0) {
-				profiles[index] = profiles[index].copy(fileSize = size, lastUpdated = System.currentTimeMillis())
-				saveProfiles()
-			}
+			ProfileList(profiles).downloaded(profile.id, size)?.let { saveProfiles(it) }
 			context.getString(R.string.profile_config_updated)
 		}
 	}

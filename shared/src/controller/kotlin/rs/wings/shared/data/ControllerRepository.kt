@@ -1,13 +1,18 @@
 package rs.wings.shared.data
 
 import uniffi.wings_controller.ClashController
+import uniffi.wings_controller.ConnectionsResponse
 import uniffi.wings_controller.ControllerException
+
+fun ConnectionsResponse.toSnapshot() = ConnectionsSnapshot(connections, downloadTotal, uploadTotal)
 
 open class ControllerRepository(
 	createController: () -> ClashController,
 ) : OverviewRepository,
 	ProxyRepository {
 	protected val controller by lazy(createController)
+
+	suspend fun getConnectionsSnapshot(): ConnectionsResponse = ffiCall { controller.getConnections() }
 
 	override suspend fun getOverview(): Overview =
 		ffiCall {
