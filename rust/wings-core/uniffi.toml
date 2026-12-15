@@ -1,6 +1,3 @@
-[bindings.kotlin]
-android = true
-
 [bindings.swift]
 module_name = "WingsCore"
 ffi_module_name = "WingsControllerFFI"

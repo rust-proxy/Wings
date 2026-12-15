@@ -32,6 +32,19 @@ class DesktopCoreTest {
 	private val loopback = InetAddress.getByName("127.0.0.1")
 
 	@Test
+	fun packagedCoreHasOneWingsLibrary() {
+		val libraries =
+			DesktopCore
+				.bundledFile()
+				.parentFile
+				.walkTopDown()
+				.filter { it.isFile && it.name.removePrefix("lib").startsWith("wings") && it.extension in setOf("dll", "so", "dylib") }
+				.map { it.name }
+				.toList()
+		assertEquals(listOf(System.mapLibraryName("wings_controller")), libraries)
+	}
+
+	@Test
 	fun failedLaunchCanRestartAndStopCleanly() =
 		runBlocking {
 			withTimeout(20_000) {

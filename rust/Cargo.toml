@@ -2,6 +2,7 @@
 
 members = [
     "wings-core",
+    "wings-android",
     "wings-bindgen",
     "wings-desktop-core",
     "wings-controller",
@@ -42,6 +43,9 @@ codegen-units = 1
 panic = "unwind"
 strip = "none"
 debug = "none"
+
+[profile.release.package.wings-android]
+debug = "line-tables-only"
 
 [profile.release.package.wings-core]
 debug = "line-tables-only"

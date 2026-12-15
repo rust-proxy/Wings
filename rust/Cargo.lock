@@ -9783,6 +9783,45 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d6bbff5f0aada427a1e5a6da5f1f98158182f26556f345ac9e04d36d0ebed650"
 
 [[package]]
+name = "wings-android"
+version = "0.1.0"
+dependencies = [
+ "async-compat",
+ "bytes",
+ "clash-lib",
+ "color-eyre",
+ "eyre",
+ "hex",
+ "hyper-rustls",
+ "ipnet",
+ "jni",
+ "libc",
+ "localsend",
+ "mimalloc",
+ "once_cell",
+ "paranoid-android",
+ "reqwest",
+ "rustls",
+ "rustls-platform-verifier",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tikv-jemallocator",
+ "tokio",
+ "tokio-stream",
+ "tokio-util",
+ "tracing",
+ "tracing-error",
+ "tracing-subscriber",
+ "uniffi",
+ "url",
+ "wings-controller",
+ "wings-core",
+]
+
+[[package]]
 name = "wings-bindgen"
 version = "0.1.0"
 dependencies = [
@@ -9815,39 +9854,16 @@ dependencies = [
 name = "wings-core"
 version = "0.1.0"
 dependencies = [
- "async-compat",
- "bytes",
  "cc",
  "clash-lib",
- "color-eyre",
  "eyre",
  "futures-util",
- "hex",
- "hyper-rustls",
- "ipnet",
- "jni",
- "libc",
- "localsend",
- "mimalloc",
- "once_cell",
- "paranoid-android",
  "reqwest",
- "rustls",
- "rustls-platform-verifier",
- "serde",
- "serde_json",
- "sha2 0.11.3",
  "tempfile",
  "thiserror 2.0.21",
- "tikv-jemallocator",
  "tokio",
- "tokio-stream",
  "tokio-util",
- "tracing",
- "tracing-error",
- "tracing-subscriber",
  "uniffi",
- "url",
  "wings-controller",
 ]
 

@@ -24,7 +24,16 @@ verify_lib() {
   [[ ${#generated[@]} == 1 && -s "${generated[0]}" ]] || { echo "Missing or ambiguous Crashlytics symbol file for $abi ($id)" >&2; exit 1; }
   echo "$abi $lib $id" | tee -a "$manifest"
 }
-for abi in arm64-v8a armeabi-v7a x86_64; do
+# AndroidX, JNA and Crashlytics also ship native libraries.
+abis=(arm64-v8a armeabi-v7a x86_64)
+entries=$(unzip -Z1 "${apks[0]}")
+wings=$(grep -E '^lib/[^/]+/lib(wings[^/]*|profile_transfer)\.so$' <<< "$entries" | sort || true)
+expected=$(printf 'lib/%s/libwings_core.so\n' "${abis[@]}" | sort)
+[[ "$wings" == "$expected" ]] || {
+  echo "Expected only libwings_core.so per ABI, found: $wings" >&2
+  exit 1
+}
+for abi in "${abis[@]}"; do
   verify_lib "$abi" libwings_core.so "android-bindings/build/rustJniLibs/android/$abi/libwings_core.so"
   exports=$("${readelf[0]}" --dyn-syms --wide "$work/packed.so")
   for symbol in Java_rs_wings_android_Application_javaInit clash_android_tproxy_main \
@@ -32,8 +41,4 @@ for abi in arm64-v8a armeabi-v7a x86_64; do
     grep -w "$symbol" <<< "$exports" > /dev/null || { echo "Missing $symbol for $abi" >&2; exit 1; }
   done
 done
-if unzip -Z1 "${apks[0]}" | grep -E '^lib/[^/]+/libprofile_transfer\.so$' > /dev/null; then
-  echo "Unexpected standalone profile-transfer library in APK" >&2
-  exit 1
-fi
 test -s "android-app/build/outputs/mapping/$variant/mapping.txt"

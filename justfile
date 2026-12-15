@@ -10,7 +10,7 @@ generate-bindings *cargo_args:
   (
     ndk_env=$(cargo ndk-env -t arm64-v8a --platform "$android_api")
     eval "$ndk_env"
-    cargo ndk -t arm64-v8a --platform "$android_api" -o "$bindings_libs" build "$@" -p wings-core \
+    cargo ndk -t arm64-v8a --platform "$android_api" -o "$bindings_libs" build "$@" -p wings-android \
       --config "target.aarch64-linux-android.rustflags=['-Lnative=$CARGO_NDK_SYSROOT_LIBS_PATH/$android_api','-Lnative=$CARGO_NDK_SYSROOT_LIBS_PATH']"
   )
   cargo run "$@" -p wings-bindgen generate \

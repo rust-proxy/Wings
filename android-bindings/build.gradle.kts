@@ -87,7 +87,7 @@ cargo {
 	libname = "wings_core"
 	apiLevel = android.defaultConfig.minSdk
 
-    extraCargoBuildArguments = arrayListOf("-p", "wings-core")
+    extraCargoBuildArguments = arrayListOf("-p", "wings-android")
 
 	// Kept as the bare command name (not the probed absolute path) so that a PATH entry
 	// containing spaces cannot be mis-parsed by cargo; see the probe above for the gate.

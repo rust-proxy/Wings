@@ -91,7 +91,7 @@ Windows x64 的 MSI 升级、配置解析和无窗口 TUN 回归分别使用独�
 
 Android 入口 `:android-app` 负责 Compose 页面、ViewModel 生命周期、VPN 服务和 KernelSU，`:android-bindings` 封装 Rust 原生库和 UniFFI 绑定。Android 和桌面端共用的配置列表操作、首页概览采样、连接列表刷新、代理组选择与测速、VPN 会话状态及界面缩放算法位于 [shared/src/commonMain](shared/src/commonMain/)。两个目标运行同一套[业务回归测试](shared/src/commonTest/)。
 
-Android、桌面和 iOS 共用 [wings-core 的内核生命周期 API](rust/wings-core/src/runtime.rs)。桌面普通代理和 TUN worker 直接调用 Rust API。Android 的 `just generate-bindings` 从 `libwings_core.so` 生成 Kotlin 绑定。[wings-controller](rust/wings-controller/) 负责节点切换、测速和统计等控制请求。
+Android、桌面和 iOS 共用 [wings-core 的内核生命周期 API](rust/wings-core/src/runtime.rs)。桌面普通代理和 TUN worker 直接调用 Rust API。[wings-android](rust/wings-android/) 将 Android 宿主、共享内核和控制器链接为每个 ABI 一份 `libwings_core.so`，`just generate-bindings` 从中生成 Kotlin 绑定。[wings-controller](rust/wings-controller/) 负责节点切换、测速和统计等控制请求。
 
 在 macOS 上安装 Xcode，运行 `rustup target add aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios`，然后在仓库根目录执行 `just ios-controller`。生成的 Swift 包 `build/ios/WingsController` 适用于 iOS 15+，包含设备和模拟器静态库。Packet Tunnel 扩展负责网络设置，可通过 `WingsCore` 的 `startClash(profile:workDir:)` 传入准备好的 Clash YAML 和可写工作目录，在返回的实例上调用 `shutdown()` 和 `awaitStopped()`。已有的 `WingsController` 产品继续提供 `ClashController(socketPath:)`，用于连接扩展可访问的 Clash Unix socket。
 

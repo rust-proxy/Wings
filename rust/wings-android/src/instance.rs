@@ -1,7 +1,7 @@
 use crate::{
     CoreInstance, EyreError,
     android_config::{AndroidConfig, ProfileOverride, build_config},
-    runtime::SessionError,
+    runtime::{SessionError, await_controller, await_shutdown},
 };
 use clash_lib::config::def::Config as ConfigDef;
 use std::{net::SocketAddr, path::PathBuf, sync::Arc, time::Duration};
@@ -23,13 +23,11 @@ impl ClashInstance {
     }
 
     pub async fn await_ready(&self) -> Result<(), SessionError> {
-        self.core
-            .await_controller(&self.controller, Duration::from_secs(20))
-            .await
+        await_controller(&self.core, &self.controller, Duration::from_secs(20)).await
     }
 
     pub async fn await_stopped(&self) -> Result<(), SessionError> {
-        self.core.await_shutdown().await
+        await_shutdown(&self.core).await
     }
 
     /// Shut down clash-rs and cancel the background task

@@ -3,44 +3,26 @@ use std::{path::Path, time::Duration};
 use clash_lib::{Config, Error, config::def::Config as ConfigDef};
 use eyre::{Context, Report as EyreError};
 use futures_util::StreamExt;
-#[cfg(any(target_os = "android", test))]
 use tempfile::{NamedTempFile, TempPath};
 use tokio::io::AsyncWriteExt;
 
 const SUBSCRIPTION_LIMIT: u64 = 8 * 1024 * 1024;
 const TUN_LIMIT: u64 = 2 * 1024 * 1024;
 
-#[cfg(any(target_os = "android", test))]
-#[derive(uniffi::Record)]
 pub struct DownloadResult {
     pub success: bool,
     pub file_size: u64,
     pub error_message: Option<String>,
 }
 
-#[cfg(any(target_os = "android", test))]
-#[derive(uniffi::Record)]
-pub struct DownloadProgress {
-    pub downloaded: u64,
-    pub total: u64,
-}
-
-#[cfg(any(target_os = "android", test))]
-#[uniffi::export(callback_interface)]
-pub trait DownloadProgressCallback: Send + Sync {
-    fn on_progress(&self, progress: DownloadProgress);
-}
-
-#[cfg(any(target_os = "android", test))]
-#[uniffi::export(async_runtime = "tokio")]
-pub async fn download_file_with_progress(
-    url: String,
-    output_path: String,
+pub async fn download_file(
+    url: &str,
+    destination: &Path,
     user_agent: Option<String>,
     proxy_url: Option<String>,
-    progress_callback: Option<Box<dyn DownloadProgressCallback>>,
+    progress: impl Fn(u64, u64),
 ) -> Result<DownloadResult, EyreError> {
-    let response = fetch(&url, user_agent, proxy_url).await?;
+    let response = fetch(url, user_agent, proxy_url).await?;
     if let Some(message) = http_error(&response) {
         return Ok(DownloadResult {
             success: false,
@@ -48,9 +30,8 @@ pub async fn download_file_with_progress(
             error_message: Some(message),
         });
     }
-    let destination = Path::new(&output_path);
     let (file, staged) = temporary_download(destination)?;
-    let file_size = stage_download(response, file, None, progress(progress_callback)).await?;
+    let file_size = stage_download(response, file, None, progress).await?;
     staged
         .persist(destination)
         .map_err(std::io::Error::from)
@@ -62,37 +43,20 @@ pub async fn download_file_with_progress(
     })
 }
 
-#[cfg(any(target_os = "android", test))]
-fn progress(callback: Option<Box<dyn DownloadProgressCallback>>) -> impl Fn(u64, u64) {
-    move |downloaded, total| {
-        if let Some(callback) = &callback {
-            callback.on_progress(DownloadProgress { downloaded, total });
-        }
-    }
-}
-
-#[cfg_attr(any(target_os = "android", test), derive(uniffi::Enum))]
 pub enum SubscriptionUpdate {
     Updated { file_size: u64 },
     InvalidConfig { detail: String },
 }
 
-#[cfg(any(target_os = "android", test))]
-#[uniffi::export(async_runtime = "tokio")]
 pub async fn update_subscription(
-    url: String,
-    output_path: String,
+    url: &str,
+    destination: &Path,
     user_agent: Option<String>,
     proxy_url: Option<String>,
-    progress_callback: Option<Box<dyn DownloadProgressCallback>>,
+    progress: impl Fn(u64, u64),
 ) -> Result<SubscriptionUpdate, EyreError> {
-    let response = fetch_subscription(&url, user_agent, proxy_url).await?;
-    install_subscription(
-        response,
-        Path::new(&output_path),
-        progress(progress_callback),
-    )
-    .await
+    let response = fetch_subscription(url, user_agent, proxy_url).await?;
+    install_subscription(response, destination, progress).await
 }
 
 /// The desktop host owns the new empty staging file and switches its index only
@@ -183,7 +147,6 @@ async fn fetch_subscription(
         .map_err(|_| eyre::eyre!("Failed to send download request"))
 }
 
-#[cfg(any(target_os = "android", test))]
 async fn install_subscription(
     response: reqwest::Response,
     destination: &Path,
@@ -192,7 +155,7 @@ async fn install_subscription(
     let (file, staged) = temporary_download(destination)?;
     let result = stage_subscription(response, file, &staged, false, progress, |_| true).await?;
     if matches!(result, SubscriptionUpdate::Updated { .. }) {
-        // Drop the failed TempPath here instead of retaining it in a Kotlin exception.
+        // Release the failed TempPath instead of retaining it in the returned error.
         staged
             .persist(destination)
             .map_err(std::io::Error::from)
@@ -230,7 +193,6 @@ async fn stage_subscription(
     Ok(SubscriptionUpdate::Updated { file_size })
 }
 
-#[cfg(any(target_os = "android", test))]
 fn http_error(response: &reqwest::Response) -> Option<String> {
     let status = response.status();
     (!status.is_success()).then(|| {
@@ -242,7 +204,6 @@ fn http_error(response: &reqwest::Response) -> Option<String> {
     })
 }
 
-#[cfg(any(target_os = "android", test))]
 async fn fetch(
     url: &str,
     user_agent: Option<String>,
@@ -257,7 +218,7 @@ async fn fetch(
         .wrap_err("Failed to send download request")
 }
 
-pub(crate) fn download_client(
+pub fn download_client(
     user_agent: Option<String>,
     proxy_url: Option<String>,
 ) -> Result<reqwest::ClientBuilder, EyreError> {
@@ -279,7 +240,6 @@ pub(crate) fn download_client(
     Ok(client_builder)
 }
 
-#[cfg(any(target_os = "android", test))]
 fn temporary_download(destination: &Path) -> Result<(std::fs::File, TempPath), EyreError> {
     let parent = destination
         .parent()

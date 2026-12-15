@@ -18,7 +18,7 @@ This file applies to the entire repository. Before you start, read the [contribu
 | Android UI and state | `android-app/` uses Kotlin, Jetpack Compose, Material 3, and Compose Destinations. Screens and reusable components live in `android-app/src/main/java/rs/wings/android/ui/`. ViewModels in `android-app/src/main/java/rs/wings/android/viewmodel/` own UI state and actions. |
 | Android VPN | `android-app/src/main/java/rs/wings/android/service/TunService.kt` manages the VPN service and TUN lifecycle. |
 | Native libraries and bindings | `android-bindings/` packages the Rust libraries and generated Kotlin bindings. `rust/wings-bindgen/` generates bindings. |
-| Rust workspace | In `rust/`, each directory matches its Cargo package. `wings-core` integrates clash-rs, `wings-controller` exposes the control API, and `wings-desktop-core` runs the desktop proxy and TUN service. |
+| Rust workspace | In `rust/`, each directory matches its Cargo package. `wings-core` integrates clash-rs, `wings-android` builds Android's `libwings_core.so`, `wings-controller` exposes the control API, and `wings-desktop-core` runs the desktop proxy and TUN service. |
 | KernelSU | `kernelsu/` builds `wings-tproxy` and its WebUI. Preserve the installed protocol v1 launcher name `clash-tproxy` and entry point `clash_android_tproxy_main`. |
 | Shared logic and desktop | Keep cross-platform Kotlin code under `rs.wings.shared` in `shared/`. The desktop app lives in `desktop-app/`. See the [state and business logic guide](docs/state-and-business-boundaries.md). |
 | Build and CI | `gradle/libs.versions.toml` pins Android and Kotlin dependencies and plugins. The [justfile](justfile) defines local tasks. The [CI workflow](.github/workflows/ci.yml) defines build, test, and release steps. |
