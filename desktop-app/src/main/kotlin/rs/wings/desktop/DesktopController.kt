@@ -1,14 +1,11 @@
 package rs.wings.desktop
 
-import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.decodeFromJsonElement
 import rs.wings.shared.data.ControllerRepository
 import uniffi.wings_controller.ClashController
 import uniffi.wings_controller.ControllerException
-import uniffi.wings_controller.TunControlChannel
+import uniffi.wings_controller.tunRequest
 import java.io.File
 import java.io.IOException
 
@@ -32,9 +29,9 @@ internal class DesktopController private constructor(
 
 	constructor(
 		status: TunStatus,
-		request: suspend (String, Map<String, String>) -> JsonElement,
+		createController: () -> ClashController = { ClashController.desktopTun(checkNotNull(status.id)) },
 	) : this(
-		{ ClashController.tun(tunChannel(checkNotNull(status.id), request)) },
+		createController,
 		listOf("TUN  ·  PID ${status.pid}"),
 		status.supportsOverview,
 		status.supportsConnections,
@@ -59,29 +56,12 @@ internal class DesktopController private constructor(
 			val library = File(DesktopCore.bundledFile().parentFile, System.mapLibraryName("wings_controller"))
 			System.setProperty("uniffi.component.wings_controller.libraryOverride", library.absolutePath)
 		}
-	}
-}
 
-private fun tunChannel(
-	id: String,
-	send: suspend (String, Map<String, String>) -> JsonElement,
-): TunControlChannel =
-	object : TunControlChannel {
-		override suspend fun request(
-			operation: String,
-			arguments: Map<String, String>,
-		): String =
+		suspend fun requestTun(request: String): String =
 			try {
-				if (operation == "status") {
-					val reply = send(operation, emptyMap())
-					check(json.decodeFromJsonElement<TunStatus>(reply).id == id) { "Stale TUN session" }
-					reply.toString()
-				} else {
-					send(operation, arguments + ("id" to id)).toString()
-				}
-			} catch (e: CancellationException) {
-				throw e
-			} catch (e: Exception) {
-				throw ControllerException.Request(e.localizedMessage ?: label("serviceFailure"))
+				tunRequest(request)
+			} catch (e: ControllerException.Request) {
+				throw IOException(e.reason, e)
 			}
 	}
+}

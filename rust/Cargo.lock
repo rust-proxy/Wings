@@ -9793,6 +9793,7 @@ dependencies = [
 name = "wings-controller"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "async-trait",
  "bytes",
  "eyre",
@@ -9806,6 +9807,8 @@ dependencies = [
  "tokio",
  "uniffi",
  "urlencoding",
+ "windows-service",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]

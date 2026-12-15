@@ -1,6 +1,5 @@
 use crate::{platform, tunnel};
 use anyhow::{Context, Result, bail, ensure};
-use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{
     io::{Read, Write},
@@ -14,76 +13,17 @@ use tokio::{
     time::timeout,
 };
 use tokio_util::sync::CancellationToken;
-use wings_controller::{ConnectionsResponse, HttpController, Operation, OverviewSnapshot};
-
-pub const LIMIT: usize = 8 * 1024 * 1024;
-
-#[derive(Deserialize)]
-#[serde(tag = "op", rename_all = "camelCase", deny_unknown_fields)]
-pub enum Request {
-    Status,
-    Start {
-        profile: String,
-        name: String,
-    },
-    Stop {
-        id: String,
-    },
-    Mode {
-        id: String,
-    },
-    Proxies {
-        id: String,
-    },
-    Connections {
-        id: String,
-    },
-    Overview {
-        id: String,
-    },
-    Select {
-        id: String,
-        group: String,
-        name: String,
-    },
-    Delay {
-        id: String,
-        name: String,
-    },
-}
-
-async fn frame(stream: impl AsyncRead + Unpin) -> Result<Vec<u8>> {
-    let mut data = Vec::new();
-    timeout(
-        Duration::from_secs(45),
-        BufReader::new(stream.take((LIMIT + 1) as u64)).read_until(b'\n', &mut data),
-    )
-    .await??;
-    ensure!(
-        data.len() <= LIMIT && data.last() == Some(&b'\n'),
-        "Invalid control frame"
-    );
-    Ok(data)
-}
+use wings_controller::{
+    ConnectionsResponse, HttpController, Operation, OverviewSnapshot,
+    tun::{LIMIT, Request, frame, request},
+};
 
 pub async fn client() -> Result<()> {
     let mut data = Vec::new();
     std::io::stdin()
         .take((LIMIT + 1) as u64)
         .read_to_end(&mut data)?;
-    ensure!(
-        data.len() < LIMIT,
-        "Profile exceeds the control message limit"
-    );
-    let req: Request = serde_json::from_slice(&data)?;
-    let Some(mut socket) = platform::connect(matches!(req, Request::Start { .. })).await? else {
-        ensure!(matches!(req, Request::Status), "TUN service unavailable");
-        println!("{}", json!({"ok":{"installed":platform::installed()?}}));
-        return Ok(());
-    };
-    socket.write_all(data.trim_ascii_end()).await?;
-    socket.write_all(b"\n").await?;
-    let reply = frame(socket).await?;
+    let reply = request(&data).await?;
     std::io::stdout().write_all(&reply)?;
     Ok(())
 }

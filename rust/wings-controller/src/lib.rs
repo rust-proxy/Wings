@@ -1,4 +1,6 @@
 mod http;
+#[cfg(any(windows, target_os = "linux", target_os = "macos"))]
+pub mod tun;
 
 use std::{collections::HashMap, sync::Arc, time::Duration};
 
@@ -28,7 +30,7 @@ impl From<eyre::Report> for ControllerError {
     }
 }
 
-/// The desktop UI supplies the authenticated, session-bound TUN service channel.
+/// An authenticated, session-bound TUN service channel.
 #[uniffi::export(callback_interface)]
 #[async_trait::async_trait]
 pub trait TunControlChannel: Send + Sync {

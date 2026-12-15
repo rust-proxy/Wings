@@ -246,7 +246,7 @@ class DesktopLayoutTest {
 					"destinationIP":"::1","destinationPort":443,"host":"example.test"}
 				}]}
 				""".trimIndent()
-			DesktopController(status) { op, args ->
+			testTunController(status) { op, args ->
 				assertEquals("connections", op)
 				assertEquals(status.id, args["id"])
 				requests.incrementAndGet()
@@ -291,7 +291,7 @@ class DesktopLayoutTest {
 		runDesktopComposeUiTest {
 			val status = json.decodeFromString<TunStatus>("""{"installed":true,"id":"older","pid":42,"supportsOverview":true}""")
 			val session = MutableStateFlow<VpnSessionState>(VpnSessionState.Ready())
-			DesktopController(status) { _, _ -> error("Unexpected request to an older service") }.use { controller ->
+			testTunController(status) { _, _ -> error("Unexpected request to an older service") }.use { controller ->
 				setContent { MaterialTheme { ConnectionsPage(controller, session, visible = true) } }
 				onNodeWithText(label("connectionsUpgrade")).assertIsDisplayed()
 				onNodeWithText(label("filterConnections")).assertDoesNotExist()
@@ -398,7 +398,7 @@ class DesktopLayoutTest {
 			val session = MutableStateFlow<VpnSessionState>(VpnSessionState.Ready())
 			val status = TunStatus(installed = true, id = "current", supportsOverview = true)
 			val requests = AtomicInteger()
-			DesktopController(status) { operation, _ ->
+			testTunController(status) { operation, _ ->
 				assertEquals("overview", operation)
 				val total = requests.incrementAndGet() * 1024
 				json.parseToJsonElement("""{"downloadTotal":$total,"uploadTotal":$total,"connectionCount":0,"memory":0}""")

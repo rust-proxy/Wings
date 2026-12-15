@@ -8,40 +8,13 @@ use std::{
 use tokio::net::{UnixListener, UnixStream};
 use tokio_util::sync::CancellationToken;
 
-const SOCKET: &str = "/var/run/wings-tun/control.sock";
+use wings_controller::tun::SOCKET;
+
 const STATE: &str = if cfg!(target_os = "macos") {
     "/Library/Application Support/WingsTun"
 } else {
     "/var/lib/wings-tun"
 };
-
-pub fn installed() -> Result<bool> {
-    Ok(Path::new(if cfg!(target_os = "macos") {
-        "/Library/LaunchDaemons/rs.wings.tun.plist"
-    } else {
-        "/etc/systemd/system/wings-tun.service"
-    })
-    .try_exists()?)
-}
-
-pub async fn connect(_: bool) -> Result<Option<UnixStream>> {
-    match UnixStream::connect(SOCKET).await {
-        Ok(socket) => {
-            ensure!(
-                socket.peer_cred()?.uid() == 0,
-                "Unexpected TUN service identity"
-            );
-            Ok(Some(socket))
-        }
-        Err(e)
-            if matches!(e.kind(), ErrorKind::NotFound | ErrorKind::ConnectionRefused)
-                && !installed()? =>
-        {
-            Ok(None)
-        }
-        Err(e) => Err(e).context("Cannot connect to the installed TUN service"),
-    }
-}
 
 pub struct Listener {
     socket: UnixListener,

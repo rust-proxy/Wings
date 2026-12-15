@@ -34,7 +34,6 @@ internal class TunService(
 ) {
 	private suspend fun process(
 		command: List<String>,
-		input: String = "",
 		timeoutMs: Long = 50_000,
 	): String =
 		withContext(Dispatchers.IO) {
@@ -44,7 +43,7 @@ internal class TunService(
 					coroutineScope {
 						val output = async(Dispatchers.IO) { proc.inputStream.bufferedReader().use { it.readText() } }
 						try {
-							proc.outputStream.bufferedWriter(Charsets.UTF_8).use { it.write(input) }
+							proc.outputStream.close()
 							proc.onExit().await()
 							val text = output.await().trim()
 							if (proc.exitValue() != 0) throw IOException(text.take(1200).ifBlank { label("serviceFailure") })
@@ -59,21 +58,26 @@ internal class TunService(
 			}
 		}
 
-	suspend fun request(
+	private suspend fun request(
 		op: String,
 		args: Map<String, String> = emptyMap(),
-	): JsonElement {
-		val request =
-			buildJsonObject {
-				put("op", op)
-				args.forEach { (key, value) -> put(key, value) }
-			}
-		val reply = json.parseToJsonElement(process(listOf(core.absolutePath, "--request"), request.toString())).jsonObject
-		reply["error"]?.let { throw IOException(it.jsonPrimitive.content) }
-		return reply.getValue("ok")
-	}
+	): JsonElement =
+		withContext(Dispatchers.IO) {
+			val request =
+				buildJsonObject {
+					put("op", op)
+					args.forEach { (key, value) -> put(key, value) }
+				}
+			val reply = json.parseToJsonElement(DesktopController.requestTun(request.toString())).jsonObject
+			reply["error"]?.let { throw IOException(it.jsonPrimitive.content) }
+			reply.getValue("ok")
+		}
 
 	suspend fun status(): TunStatus = json.decodeFromJsonElement(request("status"))
+
+	suspend fun stop(id: String) {
+		request("stop", mapOf("id" to id))
+	}
 
 	suspend fun start(
 		file: File,

@@ -48,7 +48,7 @@ internal class DesktopSession(
 		installed = status.installed
 		if (active?.id != status.id) {
 			controller?.close()
-			controller = status.id?.let { DesktopController(status, service::request) }
+			controller = status.id?.let { DesktopController(status) }
 		}
 		active = status.takeIf { it.id != null }
 		state.value = if (active == null) VpnSessionState.Stopped else VpnSessionState.Ready()
@@ -147,7 +147,7 @@ internal class DesktopSession(
 		action {
 			val id = active?.id
 			if (id != null) {
-				service.request("stop", mapOf("id" to id))
+				service.stop(id)
 				attach(service.status())
 			} else {
 				manual?.cancelAndJoin()

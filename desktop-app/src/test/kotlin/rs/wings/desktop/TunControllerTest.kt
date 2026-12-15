@@ -1,12 +1,32 @@
 package rs.wings.desktop
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.decodeFromJsonElement
+import uniffi.wings_controller.ClashController
+import uniffi.wings_controller.ControllerException
+import uniffi.wings_controller.TunControlChannel
+import java.io.File
 import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 
 class TunControllerTest {
+	@Test
+	fun statusDoesNotRequireTheCoreExecutable() =
+		runBlocking {
+			val service = TunService(File(DesktopCore.bundledFile().parentFile, "no-such-helper"))
+			val status = service.status()
+			assertTrue(status.installed || status.id == null)
+			DesktopController(status.copy(id = "stale-session")).use { controller ->
+				val failure = assertFailsWith<IOException> { controller.checkReady() }
+				assertEquals("Stale TUN session", failure.message)
+			}
+		}
+
 	@Test
 	fun reconnectedControllerUsesTheExistingSessionAndServiceProtocol() =
 		runBlocking {
@@ -36,7 +56,7 @@ class TunControllerTest {
 				json.parseToJsonElement(body)
 			}
 			repeat(2) {
-				DesktopController(status) { op, args -> send(op, args) }.use { controller ->
+				testTunController(status) { op, args -> send(op, args) }.use { controller ->
 					controller.checkReady()
 					assertEquals(listOf("GLOBAL", "A"), controller.getProxies().map { it.name })
 					controller.selectProxy("组 /?", "A")
@@ -48,3 +68,32 @@ class TunControllerTest {
 			assertEquals(List(2) { listOf("status", "mode", "proxies", "select", "overview", "connections", "delay") }.flatten(), operations)
 		}
 }
+
+internal fun testTunController(
+	status: TunStatus,
+	request: suspend (String, Map<String, String>) -> JsonElement,
+): DesktopController = DesktopController(status) { ClashController.tun(tunChannel(checkNotNull(status.id), request)) }
+
+private fun tunChannel(
+	id: String,
+	send: suspend (String, Map<String, String>) -> JsonElement,
+): TunControlChannel =
+	object : TunControlChannel {
+		override suspend fun request(
+			operation: String,
+			arguments: Map<String, String>,
+		): String =
+			try {
+				if (operation == "status") {
+					val reply = send(operation, emptyMap())
+					check(json.decodeFromJsonElement<TunStatus>(reply).id == id) { "Stale TUN session" }
+					reply.toString()
+				} else {
+					send(operation, arguments + ("id" to id)).toString()
+				}
+			} catch (e: CancellationException) {
+				throw e
+			} catch (e: Exception) {
+				throw ControllerException.Request(e.localizedMessage ?: label("serviceFailure"))
+			}
+	}
