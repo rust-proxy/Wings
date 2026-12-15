@@ -24,7 +24,7 @@ urlencoding = "2"
 [target.'cfg(any(windows, target_os = "linux", target_os = "macos"))'.dependencies]
 anyhow = "1"
 serde_json = { version = "1", features = ["raw_value"] }
-tokio = { version = "1", features = ["net", "io-util", "rt"] }
+tokio = { version = "1", features = ["net", "io-util", "rt", "sync"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-service = "0.8"

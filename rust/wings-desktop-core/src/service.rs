@@ -5,18 +5,24 @@ use std::{
     io::{Read, Write},
     path::{Path, PathBuf},
     process::Stdio,
+    sync::Arc,
     time::Duration,
 };
 use tokio::{
     io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufReader},
     process::{Child, Command},
+    sync::{Mutex, Semaphore},
+    task::JoinSet,
     time::timeout,
 };
 use tokio_util::sync::CancellationToken;
 use wings_controller::{
     ConnectionsResponse, HttpController, Operation, OverviewSnapshot,
-    tun::{LIMIT, Request, frame, request},
+    tun::{LIMIT, MAX_DELAYS, Request, frame, request},
 };
+
+const MAX_CONNECTIONS: usize = 32;
+const MAX_QUERIES: usize = 4;
 
 pub async fn client() -> Result<()> {
     let mut data = Vec::new();
@@ -30,9 +36,25 @@ pub async fn client() -> Result<()> {
 
 struct Session {
     child: Child,
-    id: String,
     name: String,
+    control: Arc<Control>,
+}
+
+struct Control {
+    id: String,
     client: HttpController,
+    closed: CancellationToken,
+    pending: Semaphore,
+    queries: Semaphore,
+    delays: Semaphore,
+    selections: Semaphore,
+}
+
+impl Drop for Session {
+    fn drop(&mut self) {
+        // Also reached when the worker exits unexpectedly.
+        self.control.closed.cancel();
+    }
 }
 
 impl Session {
@@ -84,13 +106,13 @@ impl Session {
         }
         Ok(Self {
             child,
-            id,
             name,
-            client,
+            control: Arc::new(Control::new(id, client)),
         })
     }
 
     async fn stop(mut self) -> Result<()> {
+        self.control.closed.cancel();
         drop(self.child.stdin.take());
         match timeout(Duration::from_secs(5), self.child.wait()).await {
             Ok(result) => {
@@ -98,6 +120,8 @@ impl Session {
             }
             Err(_) => self.child.kill().await?,
         }
+        // Test workers have no TUN. Never wait for an unrelated live interface.
+        #[cfg(not(test))]
         timeout(Duration::from_secs(5), async {
             while tunnel::interface()?.is_some() {
                 tokio::time::sleep(Duration::from_millis(80)).await;
@@ -110,7 +134,22 @@ impl Session {
     }
 
     fn info(&self) -> Value {
-        json!({"installed":true,"id":self.id,"pid":self.child.id(),"name":self.name,"supportsOverview":true,"supportsConnections":true})
+        json!({"installed":true,"id":self.control.id,"pid":self.child.id(),"name":self.name,"supportsOverview":true,"supportsConnections":true})
+    }
+}
+
+impl Control {
+    fn new(id: String, client: HttpController) -> Self {
+        Self {
+            id,
+            client,
+            closed: CancellationToken::new(),
+            // Leave room for lifecycle requests even if other clients submit a burst.
+            pending: Semaphore::new(MAX_CONNECTIONS - 8),
+            queries: Semaphore::new(MAX_QUERIES),
+            delays: Semaphore::new(MAX_DELAYS),
+            selections: Semaphore::new(1),
+        }
     }
 
     async fn proxy(&self, op: Request) -> Result<Value> {
@@ -139,11 +178,20 @@ impl Session {
             Request::Proxies { .. } => Operation::Proxies,
             _ => bail!("Invalid proxy operation"),
         };
-        let bytes = self
-            .client
-            .execute(operation)
-            .await
-            .map_err(|e| anyhow::anyhow!("{e:#}"))?;
+        let _pending = self.pending.try_acquire().context("TUN service busy")?;
+        let slots = match op {
+            Request::Delay { .. } => &self.delays,
+            Request::Select { .. } => &self.selections,
+            _ => &self.queries,
+        };
+        let bytes = tokio::select! {
+            biased;
+            _ = self.closed.cancelled() => bail!("TUN session stopped"),
+            result = async {
+                let _slot = slots.acquire().await?;
+                self.client.execute(operation).await.map_err(|e| anyhow::anyhow!("{e:#}"))
+            } => result?,
+        };
         match op {
             Request::Select { .. } => Ok(Value::Null),
             Request::Connections { .. } => {
@@ -182,52 +230,60 @@ impl Host {
         }
         Ok(())
     }
+}
 
-    async fn dispatch(&mut self, work: &Path, req: Request) -> Result<Value> {
-        self.reap(work)?;
+struct Service {
+    host: Mutex<Host>,
+    work: PathBuf,
+}
+
+impl Service {
+    async fn dispatch(&self, req: Request) -> Result<Value> {
+        let mut host = self.host.lock().await;
+        host.reap(&self.work)?;
         match req {
-            Request::Status => Ok(self
+            Request::Status => Ok(host
                 .session
                 .as_ref()
                 .map(Session::info)
-                .unwrap_or_else(|| json!({"installed":true,"error":self.failure}))),
+                .unwrap_or_else(|| json!({"installed":true,"error":host.failure}))),
             Request::Start { profile, name } => {
                 ensure!(
-                    self.session.is_none(),
+                    host.session.is_none(),
                     "A TUN session is already running. Reconnect to it."
                 );
-                self.session = Some(Session::start(work, profile, name).await?);
-                self.failure = None;
-                Ok(self.session.as_ref().unwrap().info())
+                host.session = Some(Session::start(&self.work, profile, name).await?);
+                host.failure = None;
+                Ok(host.session.as_ref().unwrap().info())
             }
             Request::Stop { id } => {
                 ensure!(
-                    self.session.as_ref().is_some_and(|s| s.id == id),
+                    host.session.as_ref().is_some_and(|s| s.control.id == id),
                     "Stale TUN session"
                 );
-                self.session.take().unwrap().stop().await?;
-                recover(work)?;
+                host.session.take().unwrap().stop().await?;
+                recover(&self.work)?;
                 Ok(Value::Null)
             }
             op => {
-                self.session
+                let control = host
+                    .session
                     .as_ref()
                     .context("TUN session stopped")?
-                    .proxy(op)
-                    .await
+                    .control
+                    .clone();
+                // Never hold the lifecycle lock while queued or talking to the worker.
+                drop(host);
+                control.proxy(op).await
             }
         }
     }
 
-    async fn handle(
-        &mut self,
-        mut socket: impl AsyncRead + AsyncWrite + Unpin,
-        work: &Path,
-    ) -> Result<()> {
+    async fn handle(&self, mut socket: impl AsyncRead + AsyncWrite + Unpin) -> Result<()> {
         let result = async {
             let data = frame(&mut socket).await?;
             let request = serde_json::from_slice(&data).context("Invalid control operation")?;
-            self.dispatch(work, request).await
+            self.dispatch(request).await
         }
         .await;
         let reply = match result {
@@ -249,26 +305,34 @@ pub async fn serve(owner: &str, work: PathBuf, stop: CancellationToken) -> Resul
     std::fs::create_dir_all(&work)?;
     let mut listener = platform::Listener::bind(owner)?;
     recover(&work)?;
-    let mut host = Host::default();
+    let service = Arc::new(Service {
+        host: Mutex::default(),
+        work,
+    });
+    let mut handlers = JoinSet::new();
     let mut tick = tokio::time::interval(Duration::from_secs(2));
     loop {
         tokio::select! {
             _ = stop.cancelled() => break,
-            _ = tick.tick() => host.reap(&work)?,
-            result = listener.accept() => {
+            _ = tick.tick() => {
+                if let Ok(mut host) = service.host.try_lock() {
+                    host.reap(&service.work)?;
+                }
+            }
+            Some(_) = handlers.join_next() => (),
+            result = listener.accept(), if handlers.len() < MAX_CONNECTIONS => {
                 if let Some(socket) = result? {
-                    tokio::select! {
-                        _ = stop.cancelled() => break,
-                        _ = host.handle(socket, &work) => (),
-                    }
+                    let service = service.clone();
+                    handlers.spawn(async move { service.handle(socket).await });
                 }
             },
         }
     }
-    if let Some(s) = host.session.take() {
+    handlers.shutdown().await;
+    if let Some(s) = service.host.lock().await.session.take() {
         s.stop().await?;
     }
-    recover(&work)
+    recover(&service.work)
 }
 
 fn recover(_work: &Path) -> Result<()> {
@@ -276,3 +340,6 @@ fn recover(_work: &Path) -> Result<()> {
     crate::linux_routes::recover(_work)?;
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;

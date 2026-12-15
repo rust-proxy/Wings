@@ -13,6 +13,7 @@ use serde_json::{json, value::RawValue};
 use std::{collections::HashMap, sync::Arc, time::Duration};
 use tokio::{
     io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufReader},
+    sync::Semaphore,
     time::timeout,
 };
 
@@ -22,6 +23,8 @@ pub use platform::SOCKET;
 pub use platform::{NAME, PIPE};
 
 pub const LIMIT: usize = 8 * 1024 * 1024;
+/// Bound batch probes before opening IPC connections and again at the worker.
+pub const MAX_DELAYS: usize = 8;
 
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "camelCase", deny_unknown_fields)]
@@ -114,12 +117,13 @@ pub async fn tun_request(request: String) -> Result<String, ControllerError> {
 impl ClashController {
     #[uniffi::constructor]
     pub fn desktop_tun(id: String) -> Arc<Self> {
-        Self::tun(Box::new(DesktopTun { id }))
+        Self::tun(Box::new(DesktopTun::new(id)))
     }
 }
 
 struct DesktopTun {
     id: String,
+    delays: Semaphore,
 }
 
 #[derive(Deserialize)]
@@ -131,6 +135,13 @@ enum Reply<'a> {
 }
 
 impl DesktopTun {
+    fn new(id: String) -> Self {
+        Self {
+            id,
+            delays: Semaphore::new(MAX_DELAYS),
+        }
+    }
+
     fn encode(&self, operation: String, mut arguments: HashMap<String, String>) -> Result<Vec<u8>> {
         if operation != "status" {
             arguments.insert("id".into(), self.id.clone());
@@ -159,6 +170,17 @@ impl TunControlChannel for DesktopTun {
         operation: String,
         arguments: HashMap<String, String>,
     ) -> Result<String, ControllerError> {
+        // Queue a large group locally so probes do not occupy every service connection.
+        let _slot = if operation == "delay" {
+            Some(
+                self.delays
+                    .acquire()
+                    .await
+                    .context("TUN controller closed")?,
+            )
+        } else {
+            None
+        };
         let status = operation == "status";
         let message = self.encode(operation, arguments)?;
         let reply = request(&message).await?;
@@ -173,9 +195,7 @@ mod tests {
 
     #[test]
     fn session_requests_match_the_v1_service_protocol() {
-        let channel = DesktopTun {
-            id: "active".into(),
-        };
+        let channel = DesktopTun::new("active".into());
         for (operation, expected) in [
             (Operation::Version, json!({"op":"status"})),
             (Operation::Mode, json!({"op":"mode","id":"active"})),
@@ -209,9 +229,7 @@ mod tests {
 
     #[test]
     fn session_responses_check_status_and_preserve_service_errors() {
-        let channel = DesktopTun {
-            id: "active".into(),
-        };
+        let channel = DesktopTun::new("active".into());
         channel
             .decode(true, br#"{"ok":{"id":"active","installed":true}}"#)
             .unwrap();
@@ -232,6 +250,25 @@ mod tests {
                 .to_string(),
             "TUN session stopped"
         );
+    }
+
+    #[tokio::test]
+    async fn queued_probes_wait_before_ipc_without_blocking_other_operations() {
+        let channel = DesktopTun::new("active".into());
+        let slots = channel
+            .delays
+            .acquire_many(MAX_DELAYS as u32)
+            .await
+            .unwrap();
+        // Missing arguments make each request fail validation before contacting the OS service.
+        let mut cx = std::task::Context::from_waker(std::task::Waker::noop());
+        let mut probe = channel.request("delay".into(), HashMap::new());
+        assert!(probe.as_mut().poll(&mut cx).is_pending());
+        let mut select = channel.request("select".into(), HashMap::new());
+        assert!(select.as_mut().poll(&mut cx).is_ready());
+        drop(slots);
+        assert!(probe.as_mut().poll(&mut cx).is_ready());
+        assert_eq!(channel.delays.available_permits(), MAX_DELAYS);
     }
 
     #[tokio::test]

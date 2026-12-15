@@ -23,3 +23,6 @@ route_manager = "0.2.18"
 [target.'cfg(windows)'.dependencies]
 windows-service = "0.8"
 windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_Security_Authorization"] }
+
+[dev-dependencies]
+tempfile = "3"
