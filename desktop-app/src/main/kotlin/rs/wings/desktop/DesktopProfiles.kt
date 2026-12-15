@@ -208,12 +208,21 @@ internal class ProfileStore(
 				validate(file, tun, remote = true, download = request)
 				save(checkNotNull(ProfileList(profiles).downloaded(profile.id, file.length(), file.absolutePath)))
 			} catch (e: Exception) {
-				file.delete()
-				folder.delete()
+				file.deleteAfterExit()
+				if (profile.filePath.isEmpty()) folder.deleteAfterExit()
 				throw e
 			}
 		if (profile.filePath.isNotEmpty() && !ProfileList(result).usesFile(profile.filePath)) deleteDownload(profile)
 		return result
+	}
+
+	private fun File.deleteAfterExit() {
+		// Windows may briefly retain the killed child's working directory after onExit.
+		repeat(5) {
+			if (delete() || !exists()) return
+			Thread.sleep(10)
+		}
+		delete()
 	}
 
 	private fun validate(

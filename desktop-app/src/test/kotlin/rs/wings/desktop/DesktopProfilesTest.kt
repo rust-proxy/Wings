@@ -219,7 +219,11 @@ class DesktopProfilesTest {
 	}
 
 	@Test
-	fun cancelledDownloadRemovesUncommittedFiles() =
+	fun cancelledDownloadRemovesUncommittedFiles() {
+		repeat(5) { cancelInFlightDownload() }
+	}
+
+	private fun cancelInFlightDownload() =
 		runBlocking {
 			val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
 			val started = CompletableDeferred<Unit>()
@@ -248,7 +252,7 @@ class DesktopProfilesTest {
 					job.cancelAndJoin()
 				}
 				assertTrue(store.load().isEmpty())
-				assertTrue(dir.listFiles()!!.isEmpty())
+				assertEquals(emptyList(), dir.list()!!.toList())
 			} finally {
 				release.countDown()
 				server.stop(0)
