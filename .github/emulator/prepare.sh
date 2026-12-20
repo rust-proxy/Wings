@@ -10,7 +10,7 @@ cd "$work"
 image="$ANDROID_HOME/system-images/android-35/google_apis_playstore/x86_64"
 package='system-images;android-35;google_apis_playstore;x86_64'
 export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
-sdkmanager "emulator" "$package"
+sdkmanager "$package"
 # KernelSU's module is built for the kernel in revision 9 of this image.
 echo "a204606cf2f458540c5437e9ba804b5012acf0a2916d00f099a03e1e553e697e  $image/kernel-ranchu" | sha256sum -c -
 echo "bb8cbb36481f2892c29929ed37bf51b904ddfdc796a76476364cd19aebea843b  $image/ramdisk.img" | sha256sum -c -
@@ -19,6 +19,13 @@ fetch() {
   curl --fail --silent --show-error --location --retry 3 "$1" -o "$2"
   echo "$3  $2" | sha256sum -c -
 }
+# Keep the host networking backend stable alongside the API 35 guest image.
+# Android Emulator 36.5.11, isolated from the runner's preinstalled SDK tools.
+fetch https://dl.google.com/android/repository/emulator-linux_x64-15261927.zip emulator.zip \
+  faec087d7c23d5b7dee18b505f59e0f4e3dc23dfba4c7eb3551e79ade0bb2406
+unzip -q emulator.zip
+echo "CLASH_TEST_EMULATOR=$work/emulator/emulator" >> "$GITHUB_ENV"
+
 release=https://github.com/leemikepop/avd-kernelsu-x86_64/releases/download/kernelsu-v3.3.1
 fetch "$release/ksud-kernelsu-v3.3.1-x86_64-unknown-linux-musl" ksud 29b50f946a3cc40b04aef3dd587adad227fe0f70edf9c56b02c84479f0b0e954
 fetch "$release/a15-api35-6.6_kernelsu-v3.3.1_kernelsu.ko" kernelsu.ko 9cd4ab1591a6299a1a8c49714630bb00fc96c87ec896181791c8e0f989bf225a
@@ -39,7 +46,7 @@ if [[ -r /run/systemd/resolve/resolv.conf ]]; then
 fi
 
 echo no | avdmanager create avd --name "$CLASH_TEST_AVD" --package "$package" --device pixel_6
-"$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx "$CLASH_TEST_AVD"
+"$work/emulator/emulator" -list-avds | grep -Fx "$CLASH_TEST_AVD"
 printf 'KERNEL=="kvm", OWNER="%s", GROUP="kvm", MODE="0660", OPTIONS+="static_node=kvm"\n' "$(id -un)" \
   | sudo tee /etc/udev/rules.d/99-clash-emulator-kvm.rules >/dev/null
 sudo udevadm control --reload-rules
