@@ -1,6 +1,6 @@
 # Wings contributor guide
 
-This file applies to the entire repository. Before you start, read the [contribution rules](LLM.md) and the [project README](README.md). Follow more specific conventions when working in subdirectories. User requests take precedence over these defaults.
+This file applies to the entire repository. Before you start, read the [contribution rules](LLM.md), the [developer guide](docs/development.md), and the [project README](README.md). Follow more specific conventions when working in subdirectories. User requests take precedence over these defaults.
 
 ## Scope of work
 
@@ -34,6 +34,7 @@ This file applies to the entire repository. Before you start, read the [contribu
 - Verify permissions, service lifecycle, file descriptor ownership, and cleanup when modifying VPN/TUN. Keep the last working configuration when an import or subscription update fails.
 - Do not manually edit generated UniFFI Kotlin code. Run `just generate-bindings` after every Rust change to ensure synchronization.
 - Do not commit build artifacts, local SDK paths, signing files, or credentials. Do not write sensitive data to logs, docs, or commit messages.
+- Keep [README.md](README.md) strictly oriented toward end users as a concise product overview. Avoid technical jargon, protocol internals, step-by-step tutorials, build instructions, and developer workflows there; put contributor setup, technical constraints, and testing guides in [docs/development.md](docs/development.md) or other files under `docs/`.
 
 ## QEMU guest testing
 
@@ -41,7 +42,7 @@ Run `uv run --locked pytest` from `tests/qemu` for host checks. Run [Windows gue
 
 ## Build and verification
 
-Toolchain and SDK/NDK versions are defined in Gradle configurations, version catalogs, and CI. Build requirements include Android SDK/NDK, matching JDK, Rust, and Android targets. Generating bindings requires `cargo-ndk` and `just`.
+Toolchain and SDK/NDK versions are defined in Gradle configurations, version catalogs, and CI. Build requirements include Android SDK/NDK, matching JDK, Rust, and Android targets. Generating bindings requires `cargo-ndk` and `just`. Full contributor build, iOS, desktop TUN, and Android emulator testing instructions live in [docs/development.md](docs/development.md).
 
 Run the checks that cover your change from the repository root.
 
