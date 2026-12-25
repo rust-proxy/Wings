@@ -298,6 +298,13 @@ jobs:
           name: emulator-report-${{ github.sha }}-${{ github.run_attempt }}
           path: build/emulator-tests/*/results.json
           if-no-files-found: error
+      - name: Upload emulator failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: emulator-diagnostics-${{ github.sha }}-${{ github.run_attempt }}
+          path: build/emulator-tests/
+          if-no-files-found: ignore
 
   publish:
     needs: [build, emulator, desktop]

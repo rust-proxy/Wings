@@ -12,9 +12,9 @@ def center(node):
 
 def read_window(shell):
     path = "/data/local/tmp/clash-matrix-window.xml"
-    for attempt in range(5):
+    for attempt in range(10):
         if attempt:
-            time.sleep(0.4)
+            time.sleep(0.5)
         shell("rm", "-f", path)
         try:
             message = shell("uiautomator", "dump", path)
@@ -22,7 +22,7 @@ def read_window(shell):
                 return ET.fromstring(shell("cat", path))
         except (RuntimeError, ET.ParseError) as error:
             message = str(error)
-    raise RuntimeError(f"UI Automator could not read the window after 5 attempts: {message or 'no dump output'}")
+    raise RuntimeError(f"UI Automator could not read the window after 10 attempts: {message or 'no dump output'}")
 
 
 class ClashUi:
@@ -41,7 +41,9 @@ class ClashUi:
         self.shell("input", "tap", *map(str, center(node)))
 
     def click(self, title):
-        for _ in range(4):
+        for attempt in range(8):
+            if attempt:
+                time.sleep(0.4)
             node = self.find(self.screen(), title)
             if node is not None:
                 self.tap(node)

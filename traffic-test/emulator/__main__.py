@@ -190,8 +190,13 @@ def prepare(device):
     manager = os.environ.get("CLASH_TEST_KSU_MANAGER")
     if manager:
         authorize(device, manager, CLASH, abi)
-    if device.shell("run-as", CLASH, "su", "-c", "id -u") != "0":
-        raise RuntimeError(f"KernelSU must grant {CLASH} root in the test AVD")
+    def has_root():
+        try:
+            return device.shell("run-as", CLASH, "su", "-c", "id -u") == "0"
+        except RuntimeError:
+            return False
+
+    wait_for(has_root, f"KernelSU root grant for {CLASH}", timeout=15)
     device.install(ROOT / "traffic-test/build/outputs/apk/debug/traffic-test-debug.apk")
     device.install(ROOT / "traffic-test/build/outputs/apk/androidTest/debug/traffic-test-debug-androidTest.apk")
     module = "/data/local/tmp/clash-test-module.zip"
