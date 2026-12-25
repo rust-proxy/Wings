@@ -98,8 +98,8 @@ cargo {
 
 	val phoneArm64 = providers.gradleProperty("phoneArm64").map(String::toBoolean).getOrElse(false)
 	targets = if (phoneArm64) listOf("arm64") else listOf("arm64", "arm", "x86_64")
-    // Cargo keeps line tables here. AGP strips the APK copy; CI archives the originals.
-    profile = "release"
+    // Dedicated profile keeps line tables for Crashlytics; AGP strips the APK copy and CI archives the originals.
+    profile = "android-release"
 }
 
 val ffiTargetDir = CargoWorkspace.targetDirectory(providers, rootProject.layout.projectDirectory.dir("rust"))

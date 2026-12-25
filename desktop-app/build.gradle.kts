@@ -151,13 +151,13 @@ ktlint {
 val workspace = rootProject.layout.projectDirectory.dir("rust")
 val isWindows = System.getProperty("os.name").startsWith("Windows")
 val executable = if (isWindows) "wings-desktop-core.exe" else "wings-desktop-core"
-val coreBinary = CargoWorkspace.targetDirectory(providers, workspace).map { it.resolve("release/$executable") }
+val coreBinary = CargoWorkspace.targetDirectory(providers, workspace).map { it.resolve("desktop-release/$executable") }
 val buildDesktopCore =
 	tasks.register<Exec>("buildDesktopCore") {
 		workingDir(workspace)
 		environment("RUSTC_BOOTSTRAP", "1")
 		environment("AWS_LC_SYS_PREBUILT_NASM", "1")
-		commandLine("cargo", "build", "--locked", "--release", "-p", "wings-desktop-core")
+		commandLine("cargo", "build", "--locked", "--profile", "desktop-release", "-p", "wings-desktop-core")
 	}
 
 val desktopResources = layout.buildDirectory.dir("nativeResources")

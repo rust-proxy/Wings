@@ -41,17 +41,27 @@ opt-level = "z"
 lto = true
 codegen-units = 1
 panic = "unwind"
+strip = "debuginfo"
+debug = "none"
+
+# Dedicated Android profile preserving line tables for Crashlytics offline symbolication.
+[profile.android-release]
+inherits = "release"
 strip = "none"
 debug = "none"
 
-[profile.release.package.wings-android]
+[profile.android-release.package.wings-android]
 debug = "line-tables-only"
 
-[profile.release.package.wings-core]
+[profile.android-release.package.wings-core]
 debug = "line-tables-only"
 
-[profile.release.package.clash-lib]
+[profile.android-release.package.clash-lib]
 debug = "line-tables-only"
+
+[profile.desktop-release]
+inherits = "release"
+strip = "symbols"
 
 [profile.release-dbg]
 inherits = "release"
