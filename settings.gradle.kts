@@ -7,6 +7,11 @@ pluginManagement {
                 includeGroupByRegex("androidx.*")
             }
         }
+        maven("https://maven.bitsycore.com/releases") {
+            content {
+                includeGroupByRegex("com\\.bitsycore.*")
+            }
+        }
         mavenCentral()
         gradlePluginPortal()
     }

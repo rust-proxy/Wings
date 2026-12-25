@@ -1,6 +1,7 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.compose.desktop.application.tasks.AbstractCreateDistributableTask
 import org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask
+import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import rs.wings.build.CargoWorkspace
 import java.util.zip.ZipFile
 
@@ -9,6 +10,7 @@ plugins {
 	alias(libs.plugins.kotlin.compose)
 	alias(libs.plugins.kotlin.serialization)
 	alias(libs.plugins.compose.multiplatform)
+	alias(libs.plugins.compose.desktop.native.bridge)
 	alias(libs.plugins.ktlint)
 }
 
@@ -61,12 +63,47 @@ kotlin {
 		vendor.set(JvmVendorSpec.JETBRAINS)
 	}
 	jvm()
+	macosArm64()
+	linuxX64 {
+		binaries.all {
+			// Drop unused Konan sysroot DT_NEEDED entries such as libcrypt.so.1 on modern Linux distros.
+			linkerOpts("--as-needed")
+			// Fedora/Arch/NixOS FHS hosts place X11, OpenGL, and fontconfig in /usr/lib64.
+			if (file("/usr/lib64").isDirectory) {
+				linkerOpts("-L/usr/lib64")
+			}
+		}
+	}
+	mingwX64()
+	@OptIn(ExperimentalKotlinGradlePluginApi::class)
+	applyDefaultHierarchyTemplate {
+		common {
+			group("native") {
+				group("posix") {
+					group("linux") {
+						withLinux()
+					}
+					group("macos") {
+						withMacos()
+					}
+				}
+			}
+		}
+	}
 
 	sourceSets {
 		commonMain {
 			kotlin.srcDir(generateVersion)
 			dependencies {
 				implementation(project(":shared"))
+				implementation(libs.desktop.runtime)
+				implementation(libs.desktop.ui)
+				implementation(libs.desktop.ui.graphics)
+				implementation(libs.desktop.ui.text)
+				implementation(libs.desktop.ui.unit)
+				implementation(libs.desktop.ui.geometry)
+				implementation(libs.desktop.foundation)
+				implementation(libs.desktop.foundation.layout)
 				implementation(libs.desktop.material3)
 				implementation(libs.androidx.window.core)
 				implementation(libs.desktop.resources)
@@ -85,6 +122,9 @@ kotlin {
 		jvmTest.dependencies {
 			implementation(kotlin("test-junit"))
 			implementation(libs.desktop.ui.test)
+		}
+		nativeMain.dependencies {
+			implementation(libs.desktop.native.window)
 		}
 	}
 }
@@ -192,6 +232,12 @@ tasks.register("test") {
 }
 
 compose.desktop {
+	native {
+		entryPoint = "rs.wings.desktop.main"
+		icon {
+			light.from(rootProject.file("assets/wings.png"))
+		}
+	}
 	application {
 		javaHome = desktopJdk.get().asFile.absolutePath
 		mainClass = "rs.wings.desktop.MainKt"

@@ -8,6 +8,13 @@ plugins {
 kotlin {
 	jvmToolchain(25)
 	jvm()
+	macosArm64()
+	linuxX64 {
+		binaries.all {
+			linkerOpts("--as-needed")
+		}
+	}
+	mingwX64()
 	android {
 		namespace = "rs.wings.shared"
 		compileSdk {

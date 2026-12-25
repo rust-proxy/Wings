@@ -1,5 +1,6 @@
 [versions]
 composeMultiplatform = "1.13.0"
+composeDesktopNative = "1.13.0-2"
 firebaseBom = "35.2.0"
 googleServices = "4.6.0"
 crashlyticsPlugin = "3.0.8"
@@ -25,7 +26,16 @@ ktlint-compose = "0.6.10"
 
 [libraries]
 jbr-api = { module = "org.jetbrains.runtime:jbr-api", version = "1.12.0" }
+desktop-runtime = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "composeMultiplatform" }
+desktop-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "composeMultiplatform" }
+desktop-ui-graphics = { module = "org.jetbrains.compose.ui:ui-graphics", version.ref = "composeMultiplatform" }
+desktop-ui-text = { module = "org.jetbrains.compose.ui:ui-text", version.ref = "composeMultiplatform" }
+desktop-ui-unit = { module = "org.jetbrains.compose.ui:ui-unit", version.ref = "composeMultiplatform" }
+desktop-ui-geometry = { module = "org.jetbrains.compose.ui:ui-geometry", version.ref = "composeMultiplatform" }
+desktop-foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "composeMultiplatform" }
+desktop-foundation-layout = { module = "org.jetbrains.compose.foundation:foundation-layout", version.ref = "composeMultiplatform" }
 desktop-material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "composeMultiplatform" }
+desktop-native-window = { module = "com.bitsycore.compose:desktop-native-window", version.ref = "composeDesktopNative" }
 androidx-window-core = { module = "androidx.window:window-core", version = "1.5.1" }
 desktop-resources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "composeMultiplatform" }
 desktop-ui-test = { module = "org.jetbrains.compose.ui:ui-test", version.ref = "composeMultiplatform" }
@@ -76,6 +86,7 @@ rustls-platform-verifier = { group = "org.rustls", name = "rustls-platform-verif
 
 [plugins]
 compose-multiplatform = { id = "org.jetbrains.compose", version.ref = "composeMultiplatform" }
+compose-desktop-native-bridge = { id = "com.bitsycore.compose-desktop-native.bridge", version.ref = "composeDesktopNative" }
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 google-services = { id = "com.google.gms.google-services", version.ref = "googleServices" }
 firebase-crashlytics = { id = "com.google.firebase.crashlytics", version.ref = "crashlyticsPlugin" }

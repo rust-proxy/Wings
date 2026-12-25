@@ -8,6 +8,7 @@ plugins {
 	alias(libs.plugins.kotlin.android) apply false
 	alias(libs.plugins.kotlin.compose) apply false
 	alias(libs.plugins.kotlin.serialization) apply false
+	alias(libs.plugins.compose.desktop.native.bridge) apply false
 	alias(libs.plugins.rust.android) apply false
 	alias(libs.plugins.ksp) apply false
 	alias(libs.plugins.ktlint) apply false
@@ -16,6 +17,11 @@ extra["buildToolsVersion"] = "37.0.0"
 
 allprojects {
 	repositories {
+		maven("https://maven.bitsycore.com/releases") {
+			content {
+				includeGroupByRegex("com\\.bitsycore.*")
+			}
+		}
 		google()
 		mavenCentral()
 		// Android component of `rustls-platform-verifier`, published by the

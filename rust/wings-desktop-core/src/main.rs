@@ -1,3 +1,4 @@
+mod ctl;
 #[cfg(target_os = "linux")]
 mod linux_routes;
 #[cfg(unix)]
@@ -45,6 +46,7 @@ fn main() -> Result<()> {
             }
             check_profile(std::fs::read_to_string(path)?, tun, args.next().is_some())
         }
+        Some("--ctl") => tokio::runtime::Runtime::new()?.block_on(ctl::run()),
         Some("--request") => tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()?
