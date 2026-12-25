@@ -231,6 +231,26 @@ tasks.register("test") {
 	dependsOn("jvmTest")
 }
 
+tasks.matching { it.name == "mingwX64Test" }.configureEach {
+	dependsOn("provisionSkikoDllReleaseMingwX64", "provisionSkikoIcuReleaseMingwX64")
+	doFirst {
+		val source =
+			layout.buildDirectory
+				.dir("bin/mingwX64/releaseExecutable")
+				.get()
+				.asFile
+		val target =
+			layout.buildDirectory
+				.dir("bin/mingwX64/debugTest")
+				.get()
+				.asFile
+		target.mkdirs()
+		listOf("skiko-windows-x64.dll", "icudtl.dat").forEach { name ->
+			source.resolve(name).copyTo(target.resolve(name), overwrite = true)
+		}
+	}
+}
+
 compose.desktop {
 	native {
 		entryPoint = "rs.wings.desktop.main"

@@ -32,10 +32,19 @@ jobs:
         include:
           - os: windows-latest
             format: msi
+            native_target: MingwX64
+            native_dir: mingwX64
+            native_archive: wings-native-windows-x64.zip
           - os: macos-latest
             format: dmg
+            native_target: MacosArm64
+            native_dir: macosArm64
+            native_archive: wings-native-macos-arm64.tar.gz
           - os: ubuntu-latest
             format: deb
+            native_target: LinuxX64
+            native_dir: linuxX64
+            native_archive: wings-native-linux-x64.tar.gz
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7.0.1
@@ -45,16 +54,70 @@ jobs:
           java-version: '25'
       - uses: gradle/actions/setup-gradle@v6.4.1
       - uses: dtolnay/rust-toolchain@stable
+      - name: Install Linux native link dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libfontconfig-dev libgl1-mesa-dev libx11-dev
       - name: Enable long paths for Cargo Git dependencies
         if: runner.os == 'Windows'
         run: git config --global core.longpaths true
       - name: Build and test the desktop distribution
         shell: bash
         run: ./gradlew --configure-on-demand :controller:jvmTest :desktop-app:test :desktop-app:packageDistributionForCurrentOS
+      - name: Redirect native binary output to NTFS on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          # Work around Kotlin/Native lld failing to write executables on GitHub's ReFS D: drive.
+          New-Item -ItemType Directory -Force -Path 'C:\wings-native-bin', 'desktop-app\build' | Out-Null
+          $bin = 'desktop-app\build\bin'
+          if (Test-Path $bin) {
+            $item = Get-Item $bin -Force
+            if (-not ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+              Remove-Item -Recurse -Force $bin
+            }
+          }
+          if (-not (Test-Path $bin)) {
+            New-Item -ItemType Junction -Path $bin -Target 'C:\wings-native-bin' | Out-Null
+          }
+      - name: Build and test the experimental Kotlin/Native desktop binary
+        shell: bash
+        run: ./gradlew --configure-on-demand ":desktop-app:${{ matrix.native_dir }}Test" ":desktop-app:linkReleaseExecutable${{ matrix.native_target }}"
+      - name: Package the experimental Kotlin/Native desktop archive
+        shell: bash
+        run: |
+          stage="desktop-app/build/native-dist/wings-native"
+          rm -rf desktop-app/build/native-dist
+          mkdir -p "$stage"
+          bin_dir="desktop-app/build/bin/${{ matrix.native_dir }}/releaseExecutable"
+          core_dir="desktop-app/build/nativeResources/common"
+          if [[ "${{ runner.os }}" == "Windows" ]]; then
+            cp "$bin_dir/desktop-app.exe" "$stage/wings-native.exe"
+            cp "$bin_dir/data.kres" "$bin_dir/skiko-windows-x64.dll" "$bin_dir/icudtl.dat" "$stage/"
+            cp "$core_dir/wings-desktop-core.exe" "$core_dir"/vcruntime140*.dll "$stage/"
+            pwsh -NoProfile -Command "Compress-Archive -Path '$stage' -DestinationPath 'desktop-app/build/native-dist/${{ matrix.native_archive }}' -Force"
+          else
+            cp "$bin_dir/desktop-app.kexe" "$stage/wings-native"
+            if [[ "${{ runner.os }}" == "Linux" ]]; then
+              strip "$stage/wings-native"
+            fi
+            chmod 755 "$stage/wings-native"
+            cp "$bin_dir/data.kres" "$stage/"
+            cp "$core_dir/wings-desktop-core" "$stage/wings-desktop-core"
+            chmod 755 "$stage/wings-desktop-core"
+            tar -C desktop-app/build/native-dist -czf "desktop-app/build/native-dist/${{ matrix.native_archive }}" wings-native
+          fi
       - uses: actions/upload-artifact@v7
         with:
           name: Wings-${{ runner.os }}-${{ runner.arch }}
           path: desktop-app/build/compose/binaries/main/${{ matrix.format }}/*.${{ matrix.format }}
+          if-no-files-found: error
+          overwrite: true
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Wings-native-${{ runner.os }}-${{ runner.arch }}
+          path: desktop-app/build/native-dist/${{ matrix.native_archive }}
           if-no-files-found: error
           overwrite: true
 
