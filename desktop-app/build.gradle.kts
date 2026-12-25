@@ -5,21 +5,49 @@ import rs.wings.build.CargoWorkspace
 import java.util.zip.ZipFile
 
 plugins {
-	alias(libs.plugins.kotlin.jvm)
+	alias(libs.plugins.kotlin.multiplatform)
 	alias(libs.plugins.kotlin.compose)
 	alias(libs.plugins.kotlin.serialization)
 	alias(libs.plugins.compose.multiplatform)
 	alias(libs.plugins.ktlint)
 }
 
-kotlin {
-	jvmToolchain {
-		languageVersion.set(JavaLanguageVersion.of(25))
-		vendor.set(JvmVendorSpec.JETBRAINS)
-	}
-}
+val wingsVersion = providers.gradleProperty("wingsVersion").get()
+val generatedVersionDir = layout.buildDirectory.dir("generated/version/kotlin")
+val generateVersion =
+	tasks.register("generateVersion") {
+		val file = generatedVersionDir.map { it.file("rs/wings/desktop/DesktopVersion.kt") }
+		inputs.property("wingsVersion", wingsVersion)
+		outputs.dir(generatedVersionDir)
+		doLast {
+			val target = file.get().asFile
+			target.parentFile.mkdirs()
+			target.writeText(
+				"""
+				package rs.wings.desktop
 
-val desktopJdk = javaToolchains.launcherFor(java.toolchain).map { it.metadata.installationPath }
+				internal const val desktopVersion: String = "$wingsVersion"
+				""".trimIndent() + "\n",
+			)
+		}
+	}
+
+val preparedComposeResources = layout.buildDirectory.dir("generated/composeResources")
+val prepareComposeResources =
+	tasks.register<Sync>("prepareComposeResources") {
+		from(layout.projectDirectory.dir("src/commonMain/composeResources"))
+		from(rootProject.file("assets/wings.png")) {
+			into("files")
+		}
+		into(preparedComposeResources)
+	}
+
+val desktopJdk =
+	javaToolchains
+		.launcherFor {
+			languageVersion.set(JavaLanguageVersion.of(25))
+			vendor.set(JvmVendorSpec.JETBRAINS)
+		}.map { it.metadata.installationPath }
 
 val desktopNative =
 	configurations.create("desktopNative") {
@@ -27,43 +55,57 @@ val desktopNative =
 		isTransitive = false
 	}
 
+kotlin {
+	jvmToolchain {
+		languageVersion.set(JavaLanguageVersion.of(25))
+		vendor.set(JvmVendorSpec.JETBRAINS)
+	}
+	jvm()
+
+	sourceSets {
+		commonMain {
+			kotlin.srcDir(generateVersion)
+			dependencies {
+				implementation(project(":shared"))
+				implementation(libs.desktop.material3)
+				implementation(libs.androidx.window.core)
+				implementation(libs.desktop.resources)
+				implementation(libs.kotlinx.serialization.json)
+			}
+		}
+		commonTest.dependencies {
+			implementation(kotlin("test"))
+			implementation(libs.kotlinx.coroutines.test)
+		}
+		jvmMain.dependencies {
+			implementation(project(":controller"))
+			implementation(compose.desktop.currentOs)
+			implementation(libs.jbr.api)
+		}
+		jvmTest.dependencies {
+			implementation(kotlin("test-junit"))
+			implementation(libs.desktop.ui.test)
+		}
+	}
+}
+
 dependencies {
-	implementation(project(":controller"))
 	desktopNative(project(path = ":controller", configuration = "desktopNative"))
-	implementation(project(":shared"))
-	implementation(compose.desktop.currentOs)
-	implementation(libs.desktop.material3)
-	implementation(libs.androidx.window.core)
-	implementation(libs.jbr.api)
-	implementation(libs.desktop.resources)
-	implementation(libs.kotlinx.serialization.json)
-	testImplementation(kotlin("test-junit"))
-	testImplementation(libs.desktop.ui.test)
 }
 
 compose.resources {
 	packageOfResClass = "rs.wings.desktop.resources"
+	customDirectory(
+		sourceSetName = "commonMain",
+		directoryProvider = prepareComposeResources.map { layout.projectDirectory.dir(it.destinationDir.path) },
+	)
 }
 
 ktlint {
 	filter {
 		exclude("**/rs/wings/desktop/resources/**")
+		exclude { it.file.path.contains("/build/generated/") || it.file.path.contains("\\build\\generated\\") }
 	}
-}
-
-val wingsVersion = providers.gradleProperty("wingsVersion").get()
-val generateVersion by tasks.registering {
-	val file = layout.buildDirectory.file("generated/version/wings-version.txt")
-	inputs.property("wingsVersion", wingsVersion)
-	outputs.file(file)
-	doLast {
-		file.get().asFile.writeText(wingsVersion)
-	}
-}
-
-tasks.processResources {
-	from(generateVersion)
-	from(rootProject.file("assets/wings.png"))
 }
 
 val workspace = rootProject.layout.projectDirectory.dir("rust")
@@ -79,16 +121,17 @@ val buildDesktopCore =
 	}
 
 val desktopResources = layout.buildDirectory.dir("nativeResources")
-val stageDesktopCore by tasks.registering(Sync::class) {
-	dependsOn(buildDesktopCore)
-	from(desktopNative)
-	from(coreBinary) { filePermissions { unix("755") } }
-	if (executable.endsWith(".exe")) {
-		// The Rust process loads its own MSVC runtime, independently of the JVM launcher.
-		from(desktopJdk.map { it.dir("bin") }) { include("vcruntime140*.dll") }
+val stageDesktopCore =
+	tasks.register<Sync>("stageDesktopCore") {
+		dependsOn(buildDesktopCore)
+		from(desktopNative)
+		from(coreBinary) { filePermissions { unix("755") } }
+		if (executable.endsWith(".exe")) {
+			// The Rust process loads its own MSVC runtime, independently of the JVM launcher.
+			from(desktopJdk.map { it.dir("bin") }) { include("vcruntime140*.dll") }
+		}
+		into(desktopResources.map { it.dir("common") })
 	}
-	into(desktopResources.map { it.dir("common") })
-}
 
 val packagedResources =
 	when {
@@ -99,23 +142,24 @@ val packagedResources =
 
 // The public latest build can change while wingsVersion stays the same.
 val msiResources = layout.buildDirectory.dir("msiResources")
-val prepareMsiResources by tasks.registering {
-	val jpackageModule = desktopJdk.map { it.file("jmods/jdk.jpackage.jmod") }
-	inputs.file(jpackageModule)
-	val template = msiResources.map { it.file("main.wxs") }
-	outputs.file(template)
-	doLast {
-		val source =
-			ZipFile(jpackageModule.get().asFile).use { jmod ->
-				val entry = jmod.getEntry("classes/jdk/jpackage/internal/resources/main.wxs")
-				jmod.getInputStream(entry).bufferedReader().use { it.readText() }
-			}
-		val productId = "Id=\"\$(var.JpProductCode)\""
-		val upgradeLimit = "IncludeMaximum=\"\$(var.JpUpgradeVersionOnlyDetectUpgrade)\""
-		check(productId in source && upgradeLimit in source) { "Unexpected jpackage WiX upgrade template" }
-		template.get().asFile.writeText(source.replace(productId, "Id=\"*\"").replace(upgradeLimit, "IncludeMaximum=\"yes\""))
+val prepareMsiResources =
+	tasks.register("prepareMsiResources") {
+		val jpackageModule = desktopJdk.map { it.file("jmods/jdk.jpackage.jmod") }
+		inputs.file(jpackageModule)
+		val template = msiResources.map { it.file("main.wxs") }
+		outputs.file(template)
+		doLast {
+			val source =
+				ZipFile(jpackageModule.get().asFile).use { jmod ->
+					val entry = jmod.getEntry("classes/jdk/jpackage/internal/resources/main.wxs")
+					jmod.getInputStream(entry).bufferedReader().use { it.readText() }
+				}
+			val productId = "Id=\"\$(var.JpProductCode)\""
+			val upgradeLimit = "IncludeMaximum=\"\$(var.JpUpgradeVersionOnlyDetectUpgrade)\""
+			check(productId in source && upgradeLimit in source) { "Unexpected jpackage WiX upgrade template" }
+			template.get().asFile.writeText(source.replace(productId, "Id=\"*\"").replace(upgradeLimit, "IncludeMaximum=\"yes\""))
+		}
 	}
-}
 
 tasks.withType<AbstractJPackageTask>().configureEach {
 	if (isWindows && targetFormat == TargetFormat.Msi) {
@@ -136,11 +180,15 @@ tasks.withType<AbstractJPackageTask>().configureEach {
 	}
 }
 
-tasks.test {
+tasks.named<Test>("jvmTest") {
 	val image = tasks.named<AbstractCreateDistributableTask>("createDistributable")
 	val resources = image.flatMap { it.destinationDir.dir(packagedResources) }
 	inputs.dir(resources)
 	systemProperty("compose.application.resources.dir", resources.get().asFile.absolutePath)
+}
+
+tasks.register("test") {
+	dependsOn("jvmTest")
 }
 
 compose.desktop {

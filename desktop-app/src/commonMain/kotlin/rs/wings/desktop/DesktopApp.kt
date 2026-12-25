@@ -1,0 +1,111 @@
+package rs.wings.desktop
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+
+@Composable
+internal fun DesktopApp(
+	session: DesktopSession,
+	profiles: DesktopProfiles,
+	appearance: Appearance,
+	prefs: DesktopPreferences,
+	visible: Boolean,
+	onChooseFile: (initialDirectory: String?, onSelected: (String) -> Unit) -> Unit,
+) {
+	val profile = profiles.selected
+	var preferredTun by remember { mutableStateOf(prefs.getBoolean("tun", false)) }
+	val state by session.state.collectAsState()
+	val profileName = session.active?.name ?: profile?.name
+	val tun = session.active != null || preferredTun
+	LaunchedEffect(session.active?.id) {
+		if (session.active != null) preferredTun = true
+	}
+	val editable = !session.busy && !profiles.busy && !state.running
+	var page by rememberSaveable { mutableStateOf(DesktopPage.Overview) }
+	val chooseFile: () -> Unit = {
+		onChooseFile(profile?.let { parentDirectory(it.filePath) }) { selectedPath ->
+			profiles.change { addLocal(selectedPath, tun) }
+		}
+	}
+	DesktopLayout(
+		page,
+		onNavigate = { page = it },
+		error = (profiles.error ?: session.error)?.hideUrls(),
+		onDismissError = { if (profiles.error != null) profiles.clearError() else session.clearError() },
+	) { landscape ->
+		when (page) {
+			DesktopPage.Overview ->
+				OverviewPage(
+					session = session.state,
+					controller = session.controller,
+					visible = visible,
+					tun = tun,
+					profileName = profileName?.hideUrls(),
+					busy = session.busy || profiles.busy,
+					onPower = {
+						profiles.clearError()
+						if (state.running) {
+							session.stop()
+						} else if (profile == null) {
+							chooseFile()
+						} else {
+							session.start(profile.filePath, tun, profile.name)
+						}
+					},
+					onProfile = { page = DesktopPage.Profile },
+					onConnections = { page = DesktopPage.Connections },
+				)
+			DesktopPage.Proxies -> {
+				val controller = session.controller
+				if (controller == null) {
+					PanelEmpty(state)
+				} else {
+					key(controller) { ProxyGroups(controller, session.state, visible, landscape) }
+				}
+			}
+			DesktopPage.Connections -> ConnectionsPage(session.controller, session.state, visible)
+			DesktopPage.Profile ->
+				ProfilePage(
+					items = profiles.items,
+					busy = profiles.busy,
+					onSelect = { profiles.change { select(it.id, tun) } },
+					onSubscribe = { name, url, ua, proxy -> profiles.change("subscriptionFailed") { subscribe(name, url, tun, ua, proxy) } },
+					onVerify = { profiles.verify(it, tun) },
+					onRename = { item, name -> profiles.change("profileEditFailed") { rename(item.id, name) } },
+					onEdit = { item, name, ua, proxy ->
+						profiles.change("profileEditFailed") { updateSubscription(item.id, name, ua, proxy) }
+					},
+					notice = profiles.notice,
+					onDismissNotice = profiles::clearNotice,
+					onRefresh = { profiles.change("subscriptionFailed") { refresh(it.id, tun) } },
+					onRemove = { profiles.change("removeFailed") { remove(it.id) } },
+					editable = editable,
+					onChoose = chooseFile,
+				)
+			DesktopPage.Settings ->
+				SettingsPage(
+					tun = tun,
+					editable = editable,
+					stopped = !state.running,
+					installed = session.installed,
+					onMode = {
+						profiles.clearNotice()
+						preferredTun = it
+						prefs.putBoolean("tun", it)
+					},
+					onManage = {
+						profiles.clearError()
+						session.manage(it)
+					},
+					appearance = appearance,
+				)
+		}
+	}
+}

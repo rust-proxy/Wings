@@ -1,5 +1,7 @@
+#[cfg(desktop)]
+pub mod desktop;
 mod http;
-#[cfg(any(windows, target_os = "linux", target_os = "macos"))]
+#[cfg(desktop)]
 pub mod tun;
 
 use std::{collections::HashMap, sync::Arc, time::Duration};

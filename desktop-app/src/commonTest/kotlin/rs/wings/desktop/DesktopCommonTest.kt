@@ -1,0 +1,151 @@
+package rs.wings.desktop
+
+import rs.wings.shared.service.SessionFailure
+import rs.wings.shared.service.VpnSessionState
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFails
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+private class InMemoryDesktopPreferences : DesktopPreferences {
+	private val strings = mutableMapOf<String, String>()
+	private val ints = mutableMapOf<String, Int>()
+	private val booleans = mutableMapOf<String, Boolean>()
+
+	override fun getString(
+		key: String,
+		default: String,
+	): String = strings[key] ?: default
+
+	override fun getStringOrNull(key: String): String? = strings[key]
+
+	override fun putString(
+		key: String,
+		value: String,
+	) {
+		strings[key] = value
+	}
+
+	override fun getInt(
+		key: String,
+		default: Int,
+	): Int = ints[key] ?: default
+
+	override fun putInt(
+		key: String,
+		value: Int,
+	) {
+		ints[key] = value
+	}
+
+	override fun getBoolean(
+		key: String,
+		default: Boolean,
+	): Boolean = booleans[key] ?: default
+
+	override fun putBoolean(
+		key: String,
+		value: Boolean,
+	) {
+		booleans[key] = value
+	}
+}
+
+class DesktopCommonTest {
+	@Test
+	fun sanitizeProxyUrlValidatesSchemesHostsAndPorts() {
+		assertNull(sanitizeProxyUrl(null))
+		assertNull(sanitizeProxyUrl("   "))
+		for (valid in listOf(
+			"http://127.0.0.1:8080",
+			"http://localhost:80/",
+			"socks://127.0.0.1:1080",
+			"socks5://[::1]:1080",
+			"socks5h://proxy.example:65535",
+		)) {
+			assertEquals(valid, sanitizeProxyUrl(valid))
+		}
+		for (invalid in listOf(
+			"https://127.0.0.1:8080",
+			"http://127.0.0.1",
+			"http://127.0.0.1:0",
+			"http://127.0.0.1:65536",
+			"http://127.0.0.1:8080/path",
+			"http://user:pass@127.0.0.1:8080",
+			"http://127.0.0.1:8080?q=1",
+			"http://127.0.0.1:8080#frag",
+			"http://127.0.0.1:8080 bad",
+		)) {
+			assertFails { sanitizeProxyUrl(invalid) }
+		}
+	}
+
+	@Test
+	fun validateSubscriptionUrlRejectsWhitespaceCredentialsAndNonHttpSchemes() {
+		assertEquals("https://example.invalid/feed", validateSubscriptionUrl(" https://example.invalid/feed "))
+		assertEquals("http://[::1]:8080/sub", validateSubscriptionUrl("http://[::1]:8080/sub"))
+		for (invalid in listOf(
+			"",
+			"ftp://example.invalid/feed",
+			"https://user:pass@example.invalid/feed",
+			"https://example.invalid/feed bad",
+			"https:///no-host",
+		)) {
+			assertFails { validateSubscriptionUrl(invalid) }
+		}
+	}
+
+	@Test
+	fun redactionAndValidationExtractionHideUrls() {
+		val url = "https://example.invalid/sub?token=secret"
+		assertEquals("Invalid Clash profile: …", extractValidationDetail("Error: Invalid Clash profile: $url\n$url"))
+		assertFalse("Failed $url".hideUrls().contains("secret"))
+		assertNull(extractValidationDetail("   \n "))
+	}
+
+	@Test
+	fun connectionFilterMatchesMetadataAndChains() {
+		val connection =
+			DesktopConnection(
+				id = "1",
+				metadata = DesktopConnectionMetadata("tcp", "Tun", "127.0.0.1", "203.0.113.1", 443u, "example.test"),
+				upload = 1,
+				download = 2,
+				start = "12:00",
+				chains = listOf("Exit", "Route A"),
+				rule = "MATCH",
+			)
+		assertTrue(connection.matchesFilter(""))
+		assertTrue(connection.matchesFilter("example.test"))
+		assertTrue(connection.matchesFilter("route a"))
+		assertTrue(connection.matchesFilter("tun"))
+		assertFalse(connection.matchesFilter("missing"))
+	}
+
+	@Test
+	fun tunStatusMapsSessionState() {
+		val idle = TunStatus(installed = true)
+		assertEquals(VpnSessionState.Stopped, idle.sessionState())
+		assertEquals(VpnSessionState.Ready(), idle.copy(id = "active").sessionState())
+		assertEquals(VpnSessionState.Failed(SessionFailure.UnexpectedExit), idle.copy(error = "failed").sessionState())
+	}
+
+	@Test
+	fun appearancePersistsInCommonPreferences() {
+		val prefs = InMemoryDesktopPreferences()
+		try {
+			val appearance = Appearance(prefs)
+			appearance.chooseTheme("dark")
+			appearance.chooseLanguage("zh")
+			appearance.resize(200)
+			val reopened = Appearance(prefs)
+			assertEquals("dark", reopened.theme)
+			assertEquals("zh", reopened.language)
+			assertEquals(150, reopened.scale)
+		} finally {
+			useLanguage("system")
+		}
+	}
+}
