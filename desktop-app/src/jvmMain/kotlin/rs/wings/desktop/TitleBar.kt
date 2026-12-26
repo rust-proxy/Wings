@@ -1,18 +1,16 @@
 package rs.wings.desktop
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.window.WindowDraggableArea
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
@@ -35,7 +33,7 @@ internal fun NativeTitleBar(
 		decorations.setCustomTitleBar(window, bar)
 		onDispose { decorations.setCustomTitleBar(window, null) }
 	}
-	Box(
+	Spacer(
 		Modifier.fillMaxWidth().height(titleBarHeight).background(color).pointerInput(bar) {
 			// This strip has no Compose controls. Let JBR handle its native mouse actions.
 			awaitPointerEventScope {
@@ -45,10 +43,7 @@ internal fun NativeTitleBar(
 				}
 			}
 		},
-		contentAlignment = Alignment.Center,
-	) {
-		Text(window.title, style = MaterialTheme.typography.labelLarge)
-	}
+	)
 }
 
 @Composable
@@ -57,14 +52,7 @@ internal fun FrameWindowScope.ComposeTitleBar(
 	onClose: () -> Unit,
 ) {
 	Row(Modifier.fillMaxWidth().height(titleBarHeight).background(MaterialTheme.colorScheme.surfaceContainerLow)) {
-		WindowDraggableArea(Modifier.weight(1f)) {
-			Box(
-				Modifier.fillMaxWidth().height(titleBarHeight).padding(start = captionButtonsWidth),
-				contentAlignment = Alignment.Center,
-			) {
-				Text(window.title, style = MaterialTheme.typography.labelLarge)
-			}
-		}
+		WindowDraggableArea(Modifier.weight(1f).fillMaxHeight()) {}
 		CaptionButtons(state, onClose)
 	}
 }
