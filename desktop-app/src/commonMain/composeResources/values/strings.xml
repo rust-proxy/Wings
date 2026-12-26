@@ -20,8 +20,6 @@
 	<string name="removeFailed">Could not remove the profile. Check file permissions.</string>
 	<string name="theme">Appearance</string>
 	<string name="gpuRendering">Use GPU rendering</string>
-	<string name="renderingGpu">Currently using GPU rendering</string>
-	<string name="renderingCpu">Currently using CPU rendering</string>
 	<string name="renderingFallback">GPU rendering is unavailable. Wings switched to CPU rendering.</string>
 	<string name="renderingRestart">Restart Wings to apply this change.</string>
 	<string name="system">System</string>
@@ -107,4 +105,27 @@
 	<string name="en">English</string>
 	<string name="about">About Wings</string>
 	<string name="version">Version</string>
+	<string name="getStarted">Add a profile to get started</string>
+	<string name="manageProfiles">Manage profiles</string>
+	<string name="goOverview">Back to overview</string>
+	<string name="addProfile">Add a profile</string>
+	<string name="proxiesIdle">Start the proxy to select a node.</string>
+	<string name="connectionsIdle">Start the proxy to view live connections.</string>
+	<string name="traffic">Live traffic</string>
+	<string name="lastMinute">Last 60 seconds</string>
+	<string name="waitingTraffic">Waiting for traffic samples</string>
+	<string name="trafficStopped">Start the proxy to see live traffic</string>
+	<string name="host">Host</string>
+	<string name="protocol">Protocol</string>
+	<string name="route">Route</string>
+	<string name="duration">Duration</string>
+	<string name="details">Details</string>
+	<string name="hideDetails">Hide details</string>
+	<string name="advancedOptions">Advanced options</string>
+	<string name="moreActions">More actions</string>
+	<string name="networkSettings">Network</string>
+	<string name="performance">Performance</string>
+	<string name="colorTheme">Theme</string>
+	<string name="renderingBackend">Current renderer</string>
+	<string name="peakRate">Peak</string>
 </resources>

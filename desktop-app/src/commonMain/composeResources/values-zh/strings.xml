@@ -20,8 +20,6 @@
 	<string name="removeFailed">移除配置失败，请检查文件权限。</string>
 	<string name="theme">外观</string>
 	<string name="gpuRendering">使用 GPU 渲染</string>
-	<string name="renderingGpu">当前使用 GPU 渲染</string>
-	<string name="renderingCpu">当前使用 CPU 渲染</string>
 	<string name="renderingFallback">GPU 渲染不可用，已自动切换到 CPU 渲染</string>
 	<string name="renderingRestart">重启 Wings 后生效</string>
 	<string name="system">跟随系统</string>
@@ -107,4 +105,27 @@
 	<string name="en">English</string>
 	<string name="about">关于 Wings</string>
 	<string name="version">版本</string>
+	<string name="getStarted">添加配置，开始使用</string>
+	<string name="manageProfiles">管理配置</string>
+	<string name="goOverview">返回总览</string>
+	<string name="addProfile">添加配置</string>
+	<string name="proxiesIdle">启动代理后即可选择节点</string>
+	<string name="connectionsIdle">启动代理后即可查看实时连接</string>
+	<string name="traffic">实时流量</string>
+	<string name="lastMinute">最近 60 秒</string>
+	<string name="waitingTraffic">正在采集流量数据</string>
+	<string name="trafficStopped">启动代理后显示流量曲线</string>
+	<string name="host">主机</string>
+	<string name="protocol">协议</string>
+	<string name="route">节点</string>
+	<string name="duration">时长</string>
+	<string name="details">详情</string>
+	<string name="hideDetails">收起详情</string>
+	<string name="advancedOptions">高级选项</string>
+	<string name="moreActions">更多操作</string>
+	<string name="networkSettings">网络</string>
+	<string name="performance">性能</string>
+	<string name="colorTheme">主题</string>
+	<string name="renderingBackend">当前渲染器</string>
+	<string name="peakRate">峰值</string>
 </resources>

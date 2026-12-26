@@ -1,13 +1,16 @@
 package rs.wings.desktop
 
+import rs.wings.shared.data.Overview
 import rs.wings.shared.service.SessionFailure
 import rs.wings.shared.service.VpnSessionState
+import rs.wings.shared.viewmodel.TrafficSample
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Instant
 
 internal class InMemoryDesktopPreferences : DesktopPreferences {
 	private val strings = mutableMapOf<String, String>()
@@ -130,6 +133,31 @@ class DesktopCommonTest {
 		assertEquals(VpnSessionState.Stopped, idle.sessionState())
 		assertEquals(VpnSessionState.Ready(), idle.copy(id = "active").sessionState())
 		assertEquals(VpnSessionState.Failed(SessionFailure.UnexpectedExit), idle.copy(error = "failed").sessionState())
+	}
+
+	@Test
+	fun chartKeepsOnlyTheLastMinuteOfTheCurrentSession() {
+		val first = TrafficSample(Overview(downloadTotal = 1), 0)
+		val next = first.copy(timeNanos = 1_000_000_000)
+		val end = first.copy(timeNanos = 60_000_000_000)
+		val history = listOf(first, next).withSample(end)
+		assertEquals(listOf(first, next, end), history)
+		assertEquals(history, history.withSample(end))
+		val later = end.copy(timeNanos = end.timeNanos + 1)
+		assertEquals(listOf(next, end, later), history.withSample(later))
+		val reset = later.copy(totals = Overview())
+		assertEquals(listOf(reset), history.withSample(reset))
+		assertEquals(listOf(first), history.withSample(first))
+		assertTrue(history.withSample(null).isEmpty())
+	}
+
+	@Test
+	fun connectionDurationHandlesOffsetsClockSkewAndUnknownDates() {
+		val now = Instant.parse("2026-01-01T09:01:05Z")
+		assertEquals("01:05", connectionDuration("2026-01-01T09:00:00Z", now))
+		assertEquals("1:01:05", connectionDuration("2026-01-01T16:00:00+08:00", now))
+		assertEquals("00:00", connectionDuration("2026-01-01T09:02:00Z", now))
+		assertEquals("—", connectionDuration("12:00", now))
 	}
 
 	@Test

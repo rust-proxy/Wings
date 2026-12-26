@@ -21,6 +21,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -134,6 +135,42 @@ class DesktopLayoutTest {
 		}
 
 	@Test
+	fun compactLayoutShowsEveryDestinationAndBothImportActions() =
+		runDesktopComposeUiTest {
+			val session = MutableStateFlow<VpnSessionState>(VpnSessionState.Stopped)
+			var chosen = false
+			var subscribing = false
+			var destination = DesktopPage.Overview
+			setContent {
+				CompositionLocalProvider(LocalDensity provides Density(1f)) {
+					Box(Modifier.size(353.dp, 236.dp)) {
+						DesktopLayout(DesktopPage.Overview, { destination = it }, error = null) {
+							OverviewPage(
+								session = session,
+								controller = null,
+								visible = true,
+								tun = false,
+								profileName = null,
+								busy = false,
+								onPower = { chosen = true },
+								onProfile = {},
+								onConnections = {},
+								onSubscribe = { subscribing = true },
+							)
+						}
+					}
+				}
+			}
+			for (page in DesktopPage.entries) {
+				onNodeWithContentDescription(label(page.title)).assertIsDisplayed().performClick()
+				runOnIdle { assertEquals(page, destination) }
+			}
+			onNodeWithText(label("choose")).assertIsDisplayed().performClick()
+			onNodeWithText(label("subscribe")).assertIsDisplayed().performClick()
+			runOnIdle { assertTrue(chosen && subscribing) }
+		}
+
+	@Test
 	fun profileActionsUseTheSelectedEntryAndRequireRemovalConfirmation() =
 		runDesktopComposeUiTest {
 			val local = Profile(name = "Local.yaml", filePath = "example.yaml", isActive = true)
@@ -174,6 +211,7 @@ class DesktopLayoutTest {
 			val fields = onAllNodes(hasSetTextAction())
 			fields[0].performTextInput("Test")
 			fields[1].performTextInput("https://example.invalid/feed")
+			onNodeWithText(label("advancedOptions")).performScrollTo().performClick()
 			fields[2].performTextInput("Wings/1")
 			fields[3].performTextInput("socks5://127.0.0.1:1080")
 			onNodeWithText(label("add")).performClick()
@@ -208,7 +246,8 @@ class DesktopLayoutTest {
 			}
 			onNodeWithText(label("subscribe")).performScrollTo().performClick()
 			onNodeWithText(label("cancel")).performClick()
-			onAllNodesWithText(label("remove"))[1].performScrollTo().performClick()
+			onAllNodesWithContentDescription(label("moreActions"))[1].performScrollTo().performClick()
+			onNodeWithText(label("remove")).performClick()
 			onNodeWithText(label("removeProfile")).assertIsDisplayed()
 			runOnIdle { assertEquals(null, removed) }
 			onNodeWithText(label("cancel")).performClick()
@@ -264,9 +303,11 @@ class DesktopLayoutTest {
 				}
 				val target = "example.test:443"
 				waitUntil(timeoutMillis = 5000) { onAllNodesWithText(target).fetchSemanticsNodes().isNotEmpty() }
+				onNodeWithText(target).performClick()
 				onNodeWithText("Route A → Exit", substring = true).assertIsDisplayed()
-				onNodeWithText("12 B").assertIsDisplayed()
-				onNodeWithText("3 B").assertIsDisplayed()
+				onNodeWithContentDescription(label("hideDetails")).performClick()
+				onAllNodesWithText("12 B")[0].assertIsDisplayed()
+				onAllNodesWithText("3 B")[0].assertIsDisplayed()
 				onNodeWithText(label("pause")).performClick()
 				waitForIdle()
 				val pausedCount = requests.get()
@@ -416,14 +457,15 @@ class DesktopLayoutTest {
 			}.use { controller ->
 				setContent {
 					MaterialTheme {
-						OverviewPage(session, controller, true, true, "Example", false, {}, {}, {})
+						OverviewPage(session, controller, true, true, "Example", false, {}, {}, {}, {})
 					}
 				}
 				waitUntil(timeoutMillis = 5000) { onAllNodesWithText("1 KiB").fetchSemanticsNodes().size == 2 }
 				assertEquals(2, onAllNodesWithText("0 B/s").fetchSemanticsNodes().size)
 				mainClock.advanceTimeBy(3100)
 				waitUntil(timeoutMillis = 5000) { onAllNodesWithText("2 KiB").fetchSemanticsNodes().size == 2 }
-				assertEquals(2, onAllNodesWithText("/s", substring = true).fetchSemanticsNodes().size)
+				onNodeWithText(label("peakRate"), substring = true).assertIsDisplayed()
+				assertEquals(3, onAllNodesWithText("/s", substring = true).fetchSemanticsNodes().size)
 				onNodeWithText("0 B/s").assertDoesNotExist()
 				runOnIdle { session.value = VpnSessionState.Stopped }
 				waitUntil(timeoutMillis = 5000) { onAllNodesWithText("0 B/s").fetchSemanticsNodes().size == 2 }
@@ -455,14 +497,15 @@ class DesktopLayoutTest {
 			var accelerated by mutableStateOf<Boolean?>(null)
 			setContent {
 				MaterialTheme {
-					SettingsPage(false, true, true, false, {}, {}, appearance, gpuAccelerated = accelerated)
+					val renderer = accelerated?.let { RendererInfo(if (it) "OpenGL" else "CPU", it) }
+					SettingsPage(false, true, true, false, {}, {}, appearance, renderer)
 				}
 			}
 			val toggle = onNodeWithText(label("gpuRendering"))
 			toggle.assertDoesNotExist()
 			runOnIdle { accelerated = true }
 			toggle.performScrollTo().assertIsOn()
-			onNodeWithText(label("renderingGpu")).assertIsDisplayed()
+			onNodeWithText("OpenGL", substring = true).assertIsDisplayed()
 			toggle.performClick().assertIsOff()
 			onNodeWithText(label("renderingRestart")).assertIsDisplayed()
 			toggle.performClick().assertIsOn()
@@ -472,7 +515,7 @@ class DesktopLayoutTest {
 			toggle.performClick()
 			runOnIdle { appearance = Appearance(prefs) }
 			toggle.assertIsOff()
-			onNodeWithText(label("renderingCpu")).assertIsDisplayed()
+			onNodeWithText("CPU", substring = true).assertIsDisplayed()
 		}
 
 	@Test

@@ -1,5 +1,6 @@
 package rs.wings.desktop
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -19,8 +21,11 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -52,6 +57,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.StateFlow
 import org.jetbrains.compose.resources.DrawableResource
@@ -68,10 +74,27 @@ import rs.wings.shared.viewmodel.ProxyDelay
 import rs.wings.shared.viewmodel.ProxyPanel
 
 @Composable
-internal fun PanelEmpty(state: VpnSessionState) {
-	Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-		PageHeading(DesktopPage.Proxies)
-		PanelMessage(label(if (state.running) "starting" else "stopped"))
+internal fun PanelEmpty(
+	page: DesktopPage,
+	state: VpnSessionState,
+	hasProfile: Boolean,
+	onContinue: () -> Unit,
+) {
+	PageHeading(page)
+	Column(
+		Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+		horizontalAlignment = Alignment.CenterHorizontally,
+		verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
+	) {
+		DesktopIcon(page.icon, null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.primary)
+		Text(label(if (state.running) "starting" else "stopped"), style = MaterialTheme.typography.titleMedium)
+		if (!state.running) {
+			Text(
+				label(if (page == DesktopPage.Proxies) "proxiesIdle" else "connectionsIdle"),
+				color = MaterialTheme.colorScheme.onSurfaceVariant,
+			)
+			Button(onClick = onContinue) { Text(label(if (hasProfile) "goOverview" else "addProfile")) }
+		}
 	}
 }
 
@@ -117,7 +140,7 @@ internal fun ProxyGroupsContent(
 	val groups = state.groups
 	val groupScroll = rememberLazyListState()
 	BoxWithConstraints(Modifier.fillMaxSize()) {
-		val groupWidth = (maxWidth * 0.4f).coerceIn(180.dp, 320.dp)
+		val groupWidth = (maxWidth * 0.4f).coerceIn(180.dp, 280.dp)
 		val requiredWidth = groupWidth + 280.dp
 		val twoPanes = maxWidth >= if (landscape) requiredWidth else requiredWidth * 1.25f
 		val selectedGroup = groups.firstOrNull { it.name == selected }
@@ -195,12 +218,17 @@ private fun GroupList(
 			items(groups, key = { it.name }) { group ->
 				Surface(
 					selected = group.name == selected,
+					border = if (group.name == selected) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null,
 					onClick = { onSelect(group.name) },
 					shape = MaterialTheme.shapes.medium,
 					color = if (group.name == selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
 				) {
-					Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-						Text(group.name, style = MaterialTheme.typography.titleSmall)
+					Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+						Text(
+							group.name,
+							style = MaterialTheme.typography.titleSmall,
+							fontWeight = if (group.name == selected) FontWeight.Bold else FontWeight.Medium,
+						)
 						val count = group.all.size
 						val unit = label(if (count == 1) "node" else "nodes")
 						Text("${group.proxyType}  ·  $count $unit", style = MaterialTheme.typography.bodySmall)
@@ -239,10 +267,15 @@ private fun Nodes(
 				query,
 				{ query = it },
 				Modifier.weight(1f),
-				label = { Text(label("searchNodes")) },
+				placeholder = { Text(label("searchNodes")) },
 				singleLine = true,
 			)
-			FilterChip(selected = sorted, onClick = { sorted = !sorted }, label = { Text(label("sortDelay")) })
+			FilterChip(
+				selected = sorted,
+				onClick = { sorted = !sorted },
+				label = { Text(label("sortDelay")) },
+				modifier = Modifier.height(56.dp),
+			)
 		}
 		if (!selectable) Text(group.proxyType, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
 		if (names.isEmpty()) Text(label("noNodes"))
@@ -264,7 +297,7 @@ private fun Nodes(
 							Modifier
 								.fillMaxWidth()
 								.selectable(selected, enabled = selectable, role = Role.RadioButton, onClick = { onSelect(name) })
-								.padding(14.dp),
+								.padding(12.dp),
 							horizontalArrangement = Arrangement.spacedBy(10.dp),
 							verticalAlignment = Alignment.CenterVertically,
 						) {

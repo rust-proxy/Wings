@@ -5,8 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -130,7 +128,7 @@ fun main() {
 					"dark" -> true
 					else -> isSystemInDarkTheme()
 				}
-			MaterialTheme(colorScheme = if (dark) darkColorScheme() else lightColorScheme()) {
+			MaterialTheme(colorScheme = desktopColors(dark)) {
 				Surface(Modifier.fillMaxSize()) {
 					Column {
 						hitTest?.let { NativeTitleBar(window, it, closeWindow, onUnsupported = { hitTest = null }) }
@@ -142,7 +140,7 @@ fun main() {
 								appearance = appearance,
 								prefs = prefs,
 								visible = !windowState.isMinimized,
-								gpuAccelerated = window.gpuMode.isGpuAccelerated,
+								renderer = RendererInfo(window.rendererName, window.gpuMode.isGpuAccelerated),
 								onChooseFile = { _, onSelected ->
 									showOpenFileDialog { selected ->
 										if (selected != null) onSelected(selected)

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.window.WindowDraggableArea
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -58,7 +59,7 @@ internal fun FrameWindowScope.ComposeTitleBar(
 	Row(Modifier.fillMaxWidth().height(titleBarHeight).background(MaterialTheme.colorScheme.surfaceContainerLow)) {
 		WindowDraggableArea(Modifier.weight(1f)) {
 			Box(
-				Modifier.fillMaxWidth().height(titleBarHeight),
+				Modifier.fillMaxWidth().height(titleBarHeight).padding(start = captionButtonsWidth),
 				contentAlignment = Alignment.Center,
 			) {
 				Text(window.title, style = MaterialTheme.typography.labelLarge)

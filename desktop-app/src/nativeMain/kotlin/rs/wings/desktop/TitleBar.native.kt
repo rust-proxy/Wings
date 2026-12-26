@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,7 +35,7 @@ internal fun NativeTitleBar(
 		onDispose { uninstall?.invoke() }
 	}
 	Row(Modifier.fillMaxWidth().height(titleBarHeight).background(MaterialTheme.colorScheme.surfaceContainerLow)) {
-		Box(Modifier.weight(1f).height(titleBarHeight), contentAlignment = Alignment.Center) {
+		Box(Modifier.weight(1f).height(titleBarHeight).padding(start = captionButtonsWidth), contentAlignment = Alignment.Center) {
 			Text(window.title, style = MaterialTheme.typography.labelLarge)
 		}
 		val maximized = window.placement == WindowPlacement.Maximized

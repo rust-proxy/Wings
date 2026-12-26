@@ -17,7 +17,7 @@ internal fun DesktopApp(
 	appearance: Appearance,
 	prefs: DesktopPreferences,
 	visible: Boolean,
-	gpuAccelerated: Boolean? = null,
+	renderer: RendererInfo? = null,
 	onChooseFile: (initialDirectory: String?, onSelected: (String) -> Unit) -> Unit,
 ) {
 	val profile = profiles.selected
@@ -34,6 +34,13 @@ internal fun DesktopApp(
 		onChooseFile(profile?.let { parentDirectory(it.filePath) }) { selectedPath ->
 			profiles.change { addLocal(selectedPath, tun) }
 		}
+	}
+	var addingSubscription by remember { mutableStateOf(false) }
+	val onSubscribe: (String, String, String, String) -> Unit = { name, url, ua, proxy ->
+		profiles.change("subscriptionFailed") { subscribe(name, url, tun, ua, proxy) }
+	}
+	if (addingSubscription) {
+		SubscriptionDialog(null, editable, { addingSubscription = false }, onSubscribe)
 	}
 	DesktopLayout(
 		page,
@@ -62,16 +69,20 @@ internal fun DesktopApp(
 					},
 					onProfile = { page = DesktopPage.Profile },
 					onConnections = { page = DesktopPage.Connections },
+					onSubscribe = { addingSubscription = true },
 				)
-			DesktopPage.Proxies -> {
+			DesktopPage.Proxies, DesktopPage.Connections -> {
 				val controller = session.controller
 				if (controller == null) {
-					PanelEmpty(state)
+					PanelEmpty(page, state, profile != null) {
+						page = if (profile == null) DesktopPage.Profile else DesktopPage.Overview
+					}
+				} else if (page == DesktopPage.Connections) {
+					ConnectionsPage(controller, session.state, visible)
 				} else {
 					key(controller) { ProxyGroups(controller, session.state, visible, landscape) }
 				}
 			}
-			DesktopPage.Connections -> ConnectionsPage(session.controller, session.state, visible)
 			DesktopPage.Profile ->
 				ProfilePage(
 					items = profiles.items,
@@ -106,7 +117,7 @@ internal fun DesktopApp(
 						session.manage(it)
 					},
 					appearance = appearance,
-					gpuAccelerated = gpuAccelerated,
+					renderer = renderer,
 				)
 		}
 	}

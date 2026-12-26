@@ -1,5 +1,6 @@
 package rs.wings.desktop
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
@@ -97,6 +98,14 @@ internal actual fun loadLocalizedStrings(
 	return runBlocking {
 		resources.mapValues { (_, resource) -> getString(environment, resource) }
 	}
+}
+
+@Composable
+internal actual fun PlatformVerticalScrollbar(
+	state: ScrollState,
+	modifier: Modifier,
+) {
+	VerticalScrollbar(rememberScrollbarAdapter(state), modifier)
 }
 
 @Composable

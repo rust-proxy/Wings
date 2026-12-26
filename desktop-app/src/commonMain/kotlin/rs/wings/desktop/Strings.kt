@@ -7,13 +7,17 @@ import org.jetbrains.compose.resources.StringResource
 import rs.wings.desktop.resources.Res
 import rs.wings.desktop.resources.about
 import rs.wings.desktop.resources.add
+import rs.wings.desktop.resources.addProfile
+import rs.wings.desktop.resources.advancedOptions
 import rs.wings.desktop.resources.backToGroups
 import rs.wings.desktop.resources.cancel
 import rs.wings.desktop.resources.choose
 import rs.wings.desktop.resources.closeWindow
 import rs.wings.desktop.resources.collapseNavigation
+import rs.wings.desktop.resources.colorTheme
 import rs.wings.desktop.resources.connections
 import rs.wings.desktop.resources.connectionsFailed
+import rs.wings.desktop.resources.connectionsIdle
 import rs.wings.desktop.resources.connectionsPage
 import rs.wings.desktop.resources.connectionsUpgrade
 import rs.wings.desktop.resources.controllerStatus
@@ -23,20 +27,28 @@ import rs.wings.desktop.resources.copyFailed
 import rs.wings.desktop.resources.coreExit
 import rs.wings.desktop.resources.currentNode
 import rs.wings.desktop.resources.dark
+import rs.wings.desktop.resources.details
 import rs.wings.desktop.resources.dismiss
 import rs.wings.desktop.resources.download
+import rs.wings.desktop.resources.duration
 import rs.wings.desktop.resources.editSubscription
 import rs.wings.desktop.resources.en
 import rs.wings.desktop.resources.expandNavigation
 import rs.wings.desktop.resources.filterConnections
+import rs.wings.desktop.resources.getStarted
+import rs.wings.desktop.resources.goOverview
 import rs.wings.desktop.resources.gpuRendering
+import rs.wings.desktop.resources.hideDetails
+import rs.wings.desktop.resources.host
 import rs.wings.desktop.resources.installService
 import rs.wings.desktop.resources.invalidName
 import rs.wings.desktop.resources.invalidProfile
 import rs.wings.desktop.resources.language
+import rs.wings.desktop.resources.lastMinute
 import rs.wings.desktop.resources.lastUpdated
 import rs.wings.desktop.resources.light
 import rs.wings.desktop.resources.localProfile
+import rs.wings.desktop.resources.manageProfiles
 import rs.wings.desktop.resources.manual
 import rs.wings.desktop.resources.matched
 import rs.wings.desktop.resources.maximizeWindow
@@ -45,7 +57,9 @@ import rs.wings.desktop.resources.minimizeWindow
 import rs.wings.desktop.resources.missingCore
 import rs.wings.desktop.resources.missingProfile
 import rs.wings.desktop.resources.mode
+import rs.wings.desktop.resources.moreActions
 import rs.wings.desktop.resources.msiRequired
+import rs.wings.desktop.resources.networkSettings
 import rs.wings.desktop.resources.noConnections
 import rs.wings.desktop.resources.noGroups
 import rs.wings.desktop.resources.noMatch
@@ -55,6 +69,8 @@ import rs.wings.desktop.resources.node
 import rs.wings.desktop.resources.nodes
 import rs.wings.desktop.resources.overview
 import rs.wings.desktop.resources.pause
+import rs.wings.desktop.resources.peakRate
+import rs.wings.desktop.resources.performance
 import rs.wings.desktop.resources.profile
 import rs.wings.desktop.resources.profileEditFailed
 import rs.wings.desktop.resources.profileName
@@ -62,7 +78,9 @@ import rs.wings.desktop.resources.profileReadFailed
 import rs.wings.desktop.resources.profileSize
 import rs.wings.desktop.resources.profileValid
 import rs.wings.desktop.resources.profiles
+import rs.wings.desktop.resources.protocol
 import rs.wings.desktop.resources.proxies
+import rs.wings.desktop.resources.proxiesIdle
 import rs.wings.desktop.resources.proxyHint
 import rs.wings.desktop.resources.proxyUrl
 import rs.wings.desktop.resources.refresh
@@ -72,12 +90,12 @@ import rs.wings.desktop.resources.removeFailed
 import rs.wings.desktop.resources.removeProfile
 import rs.wings.desktop.resources.removeService
 import rs.wings.desktop.resources.rename
-import rs.wings.desktop.resources.renderingCpu
+import rs.wings.desktop.resources.renderingBackend
 import rs.wings.desktop.resources.renderingFallback
-import rs.wings.desktop.resources.renderingGpu
 import rs.wings.desktop.resources.renderingRestart
 import rs.wings.desktop.resources.restoreWindow
 import rs.wings.desktop.resources.resume
+import rs.wings.desktop.resources.route
 import rs.wings.desktop.resources.running
 import rs.wings.desktop.resources.save
 import rs.wings.desktop.resources.scale
@@ -104,6 +122,8 @@ import rs.wings.desktop.resources.theme
 import rs.wings.desktop.resources.timeout
 import rs.wings.desktop.resources.totalDownload
 import rs.wings.desktop.resources.totalUpload
+import rs.wings.desktop.resources.traffic
+import rs.wings.desktop.resources.trafficStopped
 import rs.wings.desktop.resources.trustSubscription
 import rs.wings.desktop.resources.tun
 import rs.wings.desktop.resources.unexpectedExit
@@ -112,6 +132,7 @@ import rs.wings.desktop.resources.upload
 import rs.wings.desktop.resources.userAgent
 import rs.wings.desktop.resources.verify
 import rs.wings.desktop.resources.version
+import rs.wings.desktop.resources.waitingTraffic
 import rs.wings.desktop.resources.zh
 
 internal val desktopStringResources: Map<String, StringResource> =
@@ -137,8 +158,6 @@ internal val desktopStringResources: Map<String, StringResource> =
 		"removeFailed" to Res.string.removeFailed,
 		"theme" to Res.string.theme,
 		"gpuRendering" to Res.string.gpuRendering,
-		"renderingGpu" to Res.string.renderingGpu,
-		"renderingCpu" to Res.string.renderingCpu,
 		"renderingFallback" to Res.string.renderingFallback,
 		"renderingRestart" to Res.string.renderingRestart,
 		"system" to Res.string.system,
@@ -222,6 +241,29 @@ internal val desktopStringResources: Map<String, StringResource> =
 		"language" to Res.string.language,
 		"zh" to Res.string.zh,
 		"en" to Res.string.en,
+		"getStarted" to Res.string.getStarted,
+		"manageProfiles" to Res.string.manageProfiles,
+		"goOverview" to Res.string.goOverview,
+		"addProfile" to Res.string.addProfile,
+		"proxiesIdle" to Res.string.proxiesIdle,
+		"connectionsIdle" to Res.string.connectionsIdle,
+		"traffic" to Res.string.traffic,
+		"lastMinute" to Res.string.lastMinute,
+		"waitingTraffic" to Res.string.waitingTraffic,
+		"trafficStopped" to Res.string.trafficStopped,
+		"host" to Res.string.host,
+		"protocol" to Res.string.protocol,
+		"route" to Res.string.route,
+		"duration" to Res.string.duration,
+		"details" to Res.string.details,
+		"hideDetails" to Res.string.hideDetails,
+		"advancedOptions" to Res.string.advancedOptions,
+		"moreActions" to Res.string.moreActions,
+		"networkSettings" to Res.string.networkSettings,
+		"performance" to Res.string.performance,
+		"colorTheme" to Res.string.colorTheme,
+		"renderingBackend" to Res.string.renderingBackend,
+		"peakRate" to Res.string.peakRate,
 		"about" to Res.string.about,
 		"version" to Res.string.version,
 	)

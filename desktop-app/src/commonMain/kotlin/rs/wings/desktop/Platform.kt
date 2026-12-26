@@ -1,5 +1,6 @@
 package rs.wings.desktop
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Composable
@@ -55,6 +56,12 @@ internal expect fun loadLocalizedStrings(
 	language: String,
 	resources: Map<String, StringResource>,
 ): Map<String, String>
+
+@Composable
+internal expect fun PlatformVerticalScrollbar(
+	state: ScrollState,
+	modifier: Modifier = Modifier,
+)
 
 @Composable
 internal expect fun PlatformVerticalScrollbar(
