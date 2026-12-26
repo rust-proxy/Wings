@@ -255,7 +255,6 @@ jobs:
           path: |
             output/
             CHANGELOG.md
-            LICENSE
           if-no-files-found: error
           compression-level: 0
           overwrite: true
@@ -316,6 +315,10 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          sparse-checkout: .github
+          persist-credentials: false
       - uses: actions/download-artifact@v8
         with:
           name: release-files
@@ -326,15 +329,19 @@ jobs:
           merge-multiple: true
       - name: Verify release assets before publishing
         run: |
-          for format in msi dmg deb; do
-            files=(output/*."$format")
-            [[ ${#files[@]} == 1 && -s "${files[0]}" ]] || { echo "Expected one $format installer"; exit 1; }
-          done
-          for archive in wings-native-linux-x64.tar.gz wings-native-macos-arm64.tar.gz wings-native-windows-x64.zip; do
-            [[ -s "output/$archive" ]] || { echo "Expected $archive"; exit 1; }
+          for asset in \
+            update.json \
+            wings-tproxy.zip \
+            wings-desktop-windows-x64.msi \
+            wings-desktop-macos-arm64.dmg \
+            wings-desktop-linux-x64.deb \
+            wings-native-windows-x64.zip \
+            wings-native-macos-arm64.tar.gz \
+            wings-native-linux-x64.tar.gz; do
+            [[ -s "output/$asset" ]] || { echo "Expected $asset"; exit 1; }
           done
           for abi in all arm64-v8a armeabi-v7a x86_64; do
-            files=(output/wings-*-"$abi".apk)
+            files=(output/wings-android-*-"$abi".apk)
             [[ ${#files[@]} == 1 && -s "${files[0]}" ]] || { echo "Expected one $abi APK"; exit 1; }
           done
           shopt -s nullglob
@@ -346,10 +353,16 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            gh release create "$GITHUB_REF_NAME" --verify-tag --latest --title "$GITHUB_REF_NAME" --notes-file CHANGELOG.md output/* LICENSE
+            release_tag="$GITHUB_REF_NAME"
+          else
+            release_tag="latest"
+          fi
+          python3 .github/render-release-notes.py output CHANGELOG.md RELEASE_NOTES.md "$GITHUB_REPOSITORY" "$release_tag"
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            gh release create "$release_tag" --verify-tag --latest --title "$release_tag" --notes-file RELEASE_NOTES.md output/*
           else
             if gh release view latest >/dev/null; then
               gh release delete latest --yes --cleanup-tag
             fi
-            gh release create latest --target "$GITHUB_SHA" --prerelease --title "测试构建" --notes-file CHANGELOG.md output/* LICENSE
+            gh release create latest --target "$GITHUB_SHA" --prerelease --title "测试构建" --notes-file RELEASE_NOTES.md output/*
           fi

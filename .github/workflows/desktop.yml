@@ -32,16 +32,19 @@ jobs:
         include:
           - os: windows-latest
             format: msi
+            desktop_asset: wings-desktop-windows-x64.msi
             native_target: MingwX64
             native_dir: mingwX64
             native_archive: wings-native-windows-x64.zip
           - os: macos-latest
             format: dmg
+            desktop_asset: wings-desktop-macos-arm64.dmg
             native_target: MacosArm64
             native_dir: macosArm64
             native_archive: wings-native-macos-arm64.tar.gz
           - os: ubuntu-latest
             format: deb
+            desktop_asset: wings-desktop-linux-x64.deb
             native_target: LinuxX64
             native_dir: linuxX64
             native_archive: wings-native-linux-x64.tar.gz
@@ -108,10 +111,17 @@ jobs:
             chmod 755 "$stage/wings-desktop-core"
             tar -C desktop-app/build/native-dist -czf "desktop-app/build/native-dist/${{ matrix.native_archive }}" wings-native
           fi
+      - name: Stage normalized desktop installer filename
+        shell: bash
+        run: |
+          installers=(desktop-app/build/compose/binaries/main/${{ matrix.format }}/*.${{ matrix.format }})
+          [[ ${#installers[@]} == 1 && -s "${installers[0]}" ]] || { echo "Expected one ${{ matrix.format }} installer"; exit 1; }
+          mkdir -p desktop-app/build/desktop-dist
+          cp "${installers[0]}" "desktop-app/build/desktop-dist/${{ matrix.desktop_asset }}"
       - uses: actions/upload-artifact@v7
         with:
           name: Wings-${{ runner.os }}-${{ runner.arch }}
-          path: desktop-app/build/compose/binaries/main/${{ matrix.format }}/*.${{ matrix.format }}
+          path: desktop-app/build/desktop-dist/${{ matrix.desktop_asset }}
           if-no-files-found: error
           overwrite: true
       - uses: actions/upload-artifact@v7
