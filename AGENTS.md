@@ -62,7 +62,7 @@ Run the checks that cover your change from the repository root.
 - Select meaningful tests for behavioral changes and bug fixes. Perform content and diff checks only for documentation.
 - Distinguish between source analysis, successful compilation, unit tests, device testing, and CI results. VPN behavior, interaction, and performance require device evidence.
 - Report specific reasons and gaps if verification is incomplete. Do not report unrun checks as passed.
-- Check the workflow triggers and publishing steps before starting remote CI. A successful push build on `main` can publish the `latest` prerelease.
+- Check the workflow triggers and publishing steps before starting remote CI. Only a manual `CI Build` run on `main` can publish the `latest` prerelease. Pushes to `main` still build and test the app.
 
 ## Firebase activity and crashes
 
