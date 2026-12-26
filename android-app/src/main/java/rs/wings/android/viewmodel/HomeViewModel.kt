@@ -7,8 +7,8 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import rs.wings.android.R
@@ -19,14 +19,16 @@ import rs.wings.shared.data.Overview
 import rs.wings.shared.data.OverviewRepository
 import rs.wings.shared.service.VpnSessionState
 import rs.wings.shared.viewmodel.OverviewPanel
+import rs.wings.shared.viewmodel.TrafficSample
+import rs.wings.shared.viewmodel.withSample
 
 data class HomeUiState(
 	val session: VpnSessionState = VpnSessionState.Stopped,
-	private val snapshot: Overview? = null,
+	val history: List<TrafficSample> = emptyList(),
 ) {
 	val isVpnRunning get() = session.running
-	val overview get() = snapshot ?: Overview()
-	val hasLoadedOverview get() = snapshot != null
+	val overview get() = history.lastOrNull()?.totals ?: Overview()
+	val hasLoadedOverview get() = history.isNotEmpty()
 }
 
 sealed interface HomeAction {
@@ -64,8 +66,9 @@ class HomeViewModel(
 	private val panel = OverviewPanel(vpn.session, viewModelScope, initialDelayMillis = 1000, retainSnapshot = true)
 	val uiState =
 		panel.uiState
-			.map { HomeUiState(it.session, snapshot = it.sample?.totals) }
-			.stateIn(viewModelScope, SharingStarted.Eagerly, HomeUiState(session = vpn.session.value))
+			.runningFold(HomeUiState(session = vpn.session.value)) { previous, current ->
+				HomeUiState(current.session, previous.history.withSample(current.sample))
+			}.stateIn(viewModelScope, SharingStarted.Eagerly, HomeUiState(session = vpn.session.value))
 	private val effectChannel = Channel<HomeEffect>(Channel.BUFFERED)
 	private var pendingPermission: VpnPermission?
 		get() = savedState["vpn-permission"]

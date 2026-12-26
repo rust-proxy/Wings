@@ -239,5 +239,36 @@
     <string name="update_tls_unavailable">Android certificate verification could not be initialized. A secure connection to the update server is unavailable.</string>
     <string name="update_invalid">The update failed verification. Check for updates again.</string>
     <string name="update_no_abi">This release has no APK compatible with your device.</string>
+    <string name="settings_theme">Color theme</string>
+    <string name="theme_material_you">Material You</string>
+    <string name="theme_catppuccin">Catppuccin</string>
+    <string name="theme_dynamic_hint">Uses your system colors</string>
+    <string name="theme_static_hint">Uses preset colors. System colors require Android 12 or later.</string>
+    <string name="theme_catppuccin_hint">Latte in light mode · Mocha in dark mode</string>
+    <string name="ui_scale_preview">Preview · Wings</string>
+    <string name="first_profile">Add your first profile</string>
+    <string name="first_profile_hint">Import a profile to start the proxy</string>
+    <string name="choose_source">Import from</string>
+    <string name="advanced_options">Advanced options</string>
+    <string name="dismiss">Dismiss</string>
+    <string name="proxy_search">Search groups or proxies</string>
+    <string name="proxy_sort">Sort by latency</string>
+    <string name="proxy_no_results">No matching groups or proxies</string>
+    <string name="proxy_stopped_hint">Start the proxy to view and switch nodes</string>
+    <string name="startup_profile">Startup profile</string>
+    <string name="startup_hint">Start the proxy to see live speeds and connections.</string>
+    <string name="traffic_minute">Last minute</string>
+    <string name="traffic_waiting">Waiting for traffic samples…</string>
+    <string name="traffic_download">Download</string>
+    <string name="traffic_upload">Upload</string>
+    <string name="traffic_total">Total %1$s</string>
+    <string name="traffic_rate">%1$s/s</string>
+    <string name="traffic_now">Now</string>
+    <string name="traffic_ago">60 s ago</string>
+    <string name="network_options">Network</string>
+    <string name="proxy_groups_empty">This profile has no proxy groups</string>
+    <string name="proxy_groups_error">Could not load proxy groups. Refresh to retry.</string>
+    <string name="clear_search">Clear search</string>
+    <string name="proxy_millis">%1$d ms</string>
 </resources>
 

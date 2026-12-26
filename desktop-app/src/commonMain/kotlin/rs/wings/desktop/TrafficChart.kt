@@ -27,22 +27,9 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
+import rs.wings.shared.viewmodel.TRAFFIC_WINDOW_NANOS
 import rs.wings.shared.viewmodel.TrafficSample
-
-private const val MINUTE_NANOS = 60_000_000_000L
-
-internal fun List<TrafficSample>.withSample(sample: TrafficSample?): List<TrafficSample> {
-	if (sample == null) return emptyList()
-	val last = lastOrNull()
-	if (last != null) {
-		val reset =
-			sample.timeNanos < last.timeNanos ||
-				sample.totals.downloadTotal < last.totals.downloadTotal ||
-				sample.totals.uploadTotal < last.totals.uploadTotal
-		if (reset) return listOf(sample)
-	}
-	return filter { sample.timeNanos - it.timeNanos in 1..MINUTE_NANOS } + sample
-}
+import rs.wings.shared.viewmodel.withSample
 
 @Composable
 internal fun trafficColor(download: Boolean): Color {
@@ -97,7 +84,7 @@ internal fun TrafficChart(
 						val bottom = size.height - 2.dp.toPx()
 						var startX = 0f
 						for ((index, point) in history.withIndex()) {
-							val x = size.width * (1f - (end - point.timeNanos).toFloat() / MINUTE_NANOS)
+							val x = size.width * (1f - (end - point.timeNanos).toFloat() / TRAFFIC_WINDOW_NANOS)
 							val y = bottom * (1f - 0.94f * value(point) / peak.coerceAtLeast(1))
 							if (index == 0) {
 								startX = x

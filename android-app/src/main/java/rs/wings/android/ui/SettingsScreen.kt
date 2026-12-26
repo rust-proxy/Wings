@@ -4,8 +4,10 @@ import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -13,10 +15,13 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
@@ -28,6 +33,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lan
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Router
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.AlertDialog
@@ -53,6 +59,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -73,6 +80,8 @@ import rs.wings.android.BuildConfig
 import rs.wings.android.MainActivity
 import rs.wings.android.R
 import rs.wings.android.service.requestKernelSuModuleInstall
+import rs.wings.android.theme.AppTheme
+import rs.wings.android.theme.themeColors
 import rs.wings.android.util.PermissionHelper
 import rs.wings.android.viewmodel.AppFilterMode
 import rs.wings.android.viewmodel.DarkModePreference
@@ -100,7 +109,7 @@ private val LanguagePreference.labelRes: Int
 			LanguagePreference.ENGLISH -> R.string.language_english
 		}
 
-private enum class SettingsDialog { ProxyMode, Scale, DarkMode, Language }
+private enum class SettingsDialog { ProxyMode, Scale, DarkMode, Language, Theme }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Destination<RootGraph>
@@ -155,6 +164,13 @@ fun SettingsScreen(
 			item {
 				SettingsCard {
 					SettingsItem(
+						icon = Icons.Default.Palette,
+						title = stringResource(R.string.settings_theme),
+						subtitle = stringResource(viewModel.theme.label),
+						onClick = { dialog = SettingsDialog.Theme },
+					)
+					HorizontalDivider(modifier = Modifier.padding(start = 56.dp))
+					SettingsItem(
 						icon = Icons.Default.DarkMode,
 						title = stringResource(R.string.settings_dark_mode),
 						subtitle = stringResource(viewModel.darkModePreference.labelRes),
@@ -188,7 +204,7 @@ fun SettingsScreen(
 
 			// General Section
 			item {
-				SectionHeader(text = stringResource(R.string.settings_general))
+				SectionHeader(text = stringResource(R.string.network_options))
 			}
 
 			item {
@@ -355,6 +371,13 @@ fun SettingsScreen(
 		}
 
 		// Dark Mode Dialog
+		if (dialog == SettingsDialog.Theme) {
+			ThemeDialog(viewModel.theme, onDismiss = { dialog = null }) {
+				viewModel.updateTheme(it)
+				dialog = null
+			}
+		}
+
 		if (dialog == SettingsDialog.DarkMode) {
 			DarkModeDialog(
 				currentPreference = viewModel.darkModePreference,
@@ -428,7 +451,7 @@ private fun SettingsItem(
 			modifier
 				.fillMaxWidth()
 				.clickable(onClick = onClick)
-				.padding(16.dp),
+				.padding(horizontal = 16.dp, vertical = 12.dp),
 		horizontalArrangement = Arrangement.SpaceBetween,
 		verticalAlignment = Alignment.CenterVertically,
 	) {
@@ -478,7 +501,8 @@ private fun SettingsSwitchItem(
 		modifier =
 			modifier
 				.fillMaxWidth()
-				.padding(16.dp),
+				.toggleable(checked, role = Role.Switch, onValueChange = onCheckedChange)
+				.padding(horizontal = 16.dp, vertical = 10.dp),
 		horizontalArrangement = Arrangement.SpaceBetween,
 		verticalAlignment = Alignment.CenterVertically,
 	) {
@@ -507,7 +531,7 @@ private fun SettingsSwitchItem(
 		}
 		Switch(
 			checked = checked,
-			onCheckedChange = onCheckedChange,
+			onCheckedChange = null,
 		)
 	}
 }
@@ -544,6 +568,19 @@ private fun UiScaleDialog(
 						onClick = { automatic = false },
 					)
 				}
+				val scaleRatio = (if (automatic) scale.recommended else percent).toFloat() / scale.percent
+				val preview = MaterialTheme.typography.bodyLarge
+				Text(
+					text = stringResource(R.string.ui_scale_preview),
+					style = preview.copy(fontSize = preview.fontSize * scaleRatio, lineHeight = preview.lineHeight * scaleRatio),
+					modifier =
+						Modifier
+							.fillMaxWidth()
+							.background(
+								MaterialTheme.colorScheme.surfaceContainerHighest,
+								MaterialTheme.shapes.medium,
+							).padding(12.dp),
+				)
 				Slider(
 					value = percent.toFloat(),
 					onValueChange = { percent = (it / UI_SCALE_STEP).roundToInt() * UI_SCALE_STEP },
@@ -711,4 +748,50 @@ private fun LanguageOption(
 			style = MaterialTheme.typography.bodyLarge,
 		)
 	}
+}
+
+@Composable
+private fun ThemeDialog(
+	selected: AppTheme,
+	onDismiss: () -> Unit,
+	onSelect: (AppTheme) -> Unit,
+) {
+	val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+	AlertDialog(
+		onDismissRequest = onDismiss,
+		title = { Text(stringResource(R.string.settings_theme)) },
+		text = {
+			Column(Modifier.verticalScroll(rememberScrollState()).selectableGroup()) {
+				AppTheme.entries.forEach { option ->
+					val colors = themeColors(option, dark)
+					val description =
+						when {
+							option == AppTheme.CATPPUCCIN -> R.string.theme_catppuccin_hint
+							Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> R.string.theme_dynamic_hint
+							else -> R.string.theme_static_hint
+						}
+					Row(
+						Modifier
+							.fillMaxWidth()
+							.selectable(selected == option, role = Role.RadioButton) { onSelect(option) }
+							.padding(vertical = 12.dp),
+						verticalAlignment = Alignment.CenterVertically,
+						horizontalArrangement = Arrangement.spacedBy(12.dp),
+					) {
+						RadioButton(selected == option, onClick = null)
+						Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+							Text(stringResource(option.label), style = MaterialTheme.typography.titleMedium)
+							Text(stringResource(description), style = MaterialTheme.typography.bodySmall)
+							Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+								listOf(colors.primary, colors.secondary, colors.tertiary).forEach { color ->
+									Box(Modifier.size(16.dp).background(color, CircleShape))
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+	)
 }

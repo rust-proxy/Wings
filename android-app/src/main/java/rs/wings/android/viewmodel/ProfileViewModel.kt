@@ -96,7 +96,8 @@ class ProfileViewModel(
 	val vpnSession = AppData.vpn.session
 
 	private val prefs = Global.application.getSharedPreferences("file_prefs", Context.MODE_PRIVATE)
-	private var savedFilePath: String? = null
+	private var savedFilePath by mutableStateOf<String?>(null)
+	val hasActivePath: Boolean get() = !savedFilePath.isNullOrEmpty()
 	private var verifyJob: Job? = null
 	var verification by mutableStateOf<Verification>(Verification.Idle)
 		private set

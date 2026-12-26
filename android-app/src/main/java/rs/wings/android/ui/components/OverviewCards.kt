@@ -28,12 +28,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import rs.wings.android.R
 import rs.wings.android.formatSize
@@ -44,18 +43,28 @@ import rs.wings.shared.service.VpnSessionState
 @Composable
 internal fun VpnStatusCard(
 	session: VpnSessionState,
-	rootMode: Boolean,
+	mode: String,
+	profileName: String?,
 	onClick: () -> Unit,
 	modifier: Modifier = Modifier,
 ) {
 	val scheme = MaterialTheme.colorScheme
+	val failed = session is VpnSessionState.Failed
 	val container =
 		when {
+			failed -> scheme.errorContainer
 			session.running -> scheme.primary
-			scheme.surface.luminance() < 0.5f -> scheme.secondaryContainer
-			else -> scheme.inverseSurface
+			else -> scheme.surfaceContainerHigh
 		}
 	val ink = contentColorFor(container)
+	val buttonColor =
+		if (session.running) {
+			ink
+		} else if (failed) {
+			scheme.error
+		} else {
+			scheme.primary
+		}
 	Surface(
 		onClick = onClick,
 		modifier = modifier.fillMaxWidth(),
@@ -70,7 +79,9 @@ internal fun VpnStatusCard(
 		) {
 			Column(modifier = Modifier.weight(1f)) {
 				Text(
-					text = stringResource(if (rootMode) R.string.mode_tproxy else R.string.stat_vpn),
+					text = if (session.running && profileName != null) "$mode  ·  $profileName" else mode,
+					maxLines = 1,
+					overflow = TextOverflow.Ellipsis,
 					style = MaterialTheme.typography.labelLarge,
 				)
 				Spacer(Modifier.height(6.dp))
@@ -105,49 +116,16 @@ internal fun VpnStatusCard(
 							for (radius in listOf(39.dp, 52.dp, 69.dp)) {
 								drawCircle(ink.copy(alpha = 0.15f), radius.toPx(), style = Stroke(1.dp.toPx()))
 							}
-						}.background(ink, CircleShape),
+						}.background(buttonColor, CircleShape),
 				contentAlignment = Alignment.Center,
 			) {
 				Icon(
 					imageVector = Icons.Outlined.PowerSettingsNew,
 					contentDescription = null,
 					modifier = Modifier.size(30.dp),
-					tint = container,
+					tint = if (session.running) container else contentColorFor(buttonColor),
 				)
 			}
-		}
-	}
-}
-
-@Composable
-internal fun TrafficCard(
-	title: String,
-	value: String,
-	icon: ImageVector,
-	accent: Color,
-	inlineValue: Boolean,
-	modifier: Modifier = Modifier,
-) {
-	Surface(
-		modifier = modifier.fillMaxWidth(),
-		shape = MaterialTheme.shapes.large,
-		color = MaterialTheme.colorScheme.surfaceContainer,
-	) {
-		FlowRow(
-			modifier = Modifier.fillMaxWidth().padding(16.dp),
-			maxItemsInEachRow = if (inlineValue) 2 else 1,
-			horizontalArrangement = Arrangement.SpaceBetween,
-			verticalArrangement = Arrangement.spacedBy(8.dp),
-		) {
-			Row(
-				modifier = Modifier.align(Alignment.CenterVertically),
-				verticalAlignment = Alignment.CenterVertically,
-				horizontalArrangement = Arrangement.spacedBy(8.dp),
-			) {
-				Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
-				Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-			}
-			Text(text = value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
 		}
 	}
 }
@@ -156,8 +134,6 @@ internal fun TrafficCard(
 internal fun RuntimeCard(
 	memory: MemoryUsage?,
 	connections: Int,
-	running: Boolean,
-	wide: Boolean,
 	onConnectionsClick: () -> Unit,
 	modifier: Modifier = Modifier,
 ) {
@@ -166,27 +142,25 @@ internal fun RuntimeCard(
 		shape = MaterialTheme.shapes.large,
 		color = MaterialTheme.colorScheme.surfaceContainer,
 	) {
-		FlowRow(maxItemsInEachRow = if (wide) 2 else 1) {
-			val cell = Modifier.weight(1f)
+		Column {
+			val cell = Modifier.fillMaxWidth()
 			RuntimeRow(
 				icon = Icons.Outlined.DeviceHub,
 				title = stringResource(R.string.stat_connections),
-				detail = stringResource(if (connections > 0) R.string.stat_connections_ongoing else R.string.stat_connections_none),
+				detail = null,
 				value = connections.toString(),
 				modifier = cell.clickable(onClick = onConnectionsClick),
 				showChevron = true,
 			)
-			if (!wide) {
-				HorizontalDivider(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
-			}
+			HorizontalDivider(Modifier.padding(start = 52.dp, end = 16.dp))
 			RuntimeRow(
 				icon = Icons.Outlined.Memory,
 				modifier = cell,
 				title = stringResource(R.string.stat_memory),
 				detail =
 					when {
-						memory == null && running -> stringResource(R.string.refreshing)
-						memory != null && memory.oslimit > 0 -> stringResource(R.string.stat_memory_limit, formatSize(memory.oslimit))
+						memory == null -> stringResource(R.string.refreshing)
+						memory.oslimit > 0 -> stringResource(R.string.stat_memory_limit, formatSize(memory.oslimit))
 						else -> null
 					},
 				value = memory?.let { formatSize(it.inuse) } ?: stringResource(R.string.not_available),
@@ -205,7 +179,7 @@ private fun RuntimeRow(
 	showChevron: Boolean = false,
 ) {
 	Row(
-		modifier = modifier.fillMaxWidth().padding(16.dp),
+		modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
 		horizontalArrangement = Arrangement.spacedBy(12.dp),
 		verticalAlignment = Alignment.CenterVertically,
 	) {

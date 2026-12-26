@@ -130,6 +130,11 @@ class PageStateTest {
 			release.complete(Unit)
 			runCurrent()
 			assertEquals(updated, home.uiState.value.overview)
+			assertEquals(
+				listOf(cached, updated),
+				home.uiState.value.history
+					.map { it.totals },
+			)
 			advanceTimeBy(2999)
 			runCurrent()
 			assertEquals(2, calls)

@@ -24,6 +24,21 @@ data class TrafficSample(
 	val up: Long = 0,
 )
 
+const val TRAFFIC_WINDOW_NANOS = 60_000_000_000L
+
+fun List<TrafficSample>.withSample(sample: TrafficSample?): List<TrafficSample> {
+	if (sample == null) return emptyList()
+	val last = lastOrNull()
+	if (last != null) {
+		val reset =
+			sample.timeNanos < last.timeNanos ||
+				sample.totals.downloadTotal < last.totals.downloadTotal ||
+				sample.totals.uploadTotal < last.totals.uploadTotal
+		if (reset) return listOf(sample)
+	}
+	return filter { sample.timeNanos - it.timeNanos in 1..TRAFFIC_WINDOW_NANOS } + sample
+}
+
 private val origin = TimeSource.Monotonic.markNow()
 
 fun sampleTraffic(

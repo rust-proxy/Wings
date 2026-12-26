@@ -4,6 +4,7 @@ import rs.wings.shared.data.Overview
 import rs.wings.shared.service.SessionFailure
 import rs.wings.shared.service.VpnSessionState
 import rs.wings.shared.viewmodel.TrafficSample
+import rs.wings.shared.viewmodel.withSample
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails

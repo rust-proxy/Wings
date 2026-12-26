@@ -1,6 +1,8 @@
 package rs.wings.android.ui
 
 import android.net.Uri
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -12,35 +14,34 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.RadioButtonChecked
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -56,10 +57,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -68,7 +65,6 @@ import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.annotation.RootGraph
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import rs.wings.android.R
-import rs.wings.android.ui.components.ActiveProfileCard
 import rs.wings.android.ui.components.ProfileCard
 import rs.wings.android.ui.components.TextInfoDialog
 import rs.wings.android.ui.components.VerificationResultCard
@@ -77,17 +73,24 @@ import rs.wings.android.ui.components.rememberProfileTransfer
 import rs.wings.android.viewmodel.ProfileDownload
 import rs.wings.android.viewmodel.ProfileViewModel
 import rs.wings.android.viewmodel.Verification
+import rs.wings.shared.model.Profile
 import rs.wings.shared.model.ProfileType
 import java.io.Serializable
 
-@Destination<RootGraph>()
-@OptIn(ExperimentalMaterial3Api::class)
+internal class ProfileActions(
+	val add: () -> Unit,
+	val importFrom: (ProfileSource) -> Unit,
+	val info: () -> Unit,
+	val update: (String) -> Unit,
+	val send: (Profile) -> Unit,
+)
+
+// Home and Profiles must see the same selections, transfers and pending downloads.
 @Composable
-fun ProfileScreen(
-	navigator: DestinationsNavigator,
-	modifier: Modifier = Modifier,
-	vm: ProfileViewModel = viewModel(),
-) {
+internal fun profileViewModel(): ProfileViewModel = viewModel(LocalActivity.current as ComponentActivity)
+
+@Composable
+internal fun rememberProfileActions(vm: ProfileViewModel): ProfileActions {
 	val context = LocalContext.current
 	val openTransfer = rememberProfileTransfer(vm.transfer) { id -> vm.profiles.firstOrNull { it.id == id } }
 	var dialog by rememberSaveable { mutableStateOf<ProfileDialog?>(null) }
@@ -106,19 +109,21 @@ fun ProfileScreen(
 			if (uri != null) dialog = ProfileDialog.Name(uri.toString(), vm.displayName(context, uri))
 		}
 
-	(dialog as? ProfileDialog.Source)?.let { (source) ->
-		AddProfileDialog(
-			source = source,
-			onSelect = { dialog = ProfileDialog.Source(it) },
-			onDismiss = { dialog = null },
-			onContinue = {
-				dialog = null
-				when (source) {
-					ProfileSource.Local -> launcher.launch(arrayOf("*/*"))
-					ProfileSource.Remote -> dialog = ProfileDialog.Remote
-					ProfileSource.LocalSend -> openTransfer(null)
-				}
-			},
+	val importFrom: (ProfileSource) -> Unit = { source ->
+		dialog = null
+		when (source) {
+			ProfileSource.Local -> launcher.launch(arrayOf("*/*"))
+			ProfileSource.Remote -> dialog = ProfileDialog.Remote
+			ProfileSource.LocalSend -> openTransfer(null)
+		}
+	}
+
+	if (dialog == ProfileDialog.Source) {
+		AlertDialog(
+			onDismissRequest = { dialog = null },
+			title = { Text(stringResource(R.string.profile_add)) },
+			text = { ImportOptions(importFrom, Modifier.verticalScroll(rememberScrollState())) },
+			confirmButton = { TextButton(onClick = { dialog = null }) { Text(stringResource(R.string.cancel)) } },
 		)
 	}
 
@@ -195,24 +200,26 @@ fun ProfileScreen(
 						}
 						Spacer(modifier = Modifier.height(8.dp))
 					}
-					OutlinedTextField(
-						value = updateUserAgent.value,
-						onValueChange = { updateUserAgent.value = it },
-						label = { Text(stringResource(R.string.profile_ua_label)) },
-						placeholder = { Text(stringResource(R.string.profile_ua_placeholder)) },
-						singleLine = true,
-						modifier = Modifier.fillMaxWidth(),
-						enabled = !isDownloading,
-					)
-					OutlinedTextField(
-						value = updateProxyUrl.value,
-						onValueChange = { updateProxyUrl.value = it },
-						label = { Text(stringResource(R.string.profile_proxy_label)) },
-						placeholder = { Text(stringResource(R.string.profile_proxy_placeholder)) },
-						singleLine = true,
-						modifier = Modifier.fillMaxWidth(),
-						enabled = !isDownloading,
-					)
+					AdvancedOptions(updateUserAgent.value.isNotBlank() || updateProxyUrl.value.isNotBlank()) {
+						OutlinedTextField(
+							value = updateUserAgent.value,
+							onValueChange = { updateUserAgent.value = it },
+							label = { Text(stringResource(R.string.profile_ua_label)) },
+							placeholder = { Text(stringResource(R.string.profile_ua_placeholder)) },
+							singleLine = true,
+							modifier = Modifier.fillMaxWidth(),
+							enabled = !isDownloading,
+						)
+						OutlinedTextField(
+							value = updateProxyUrl.value,
+							onValueChange = { updateProxyUrl.value = it },
+							label = { Text(stringResource(R.string.profile_proxy_label)) },
+							placeholder = { Text(stringResource(R.string.profile_proxy_placeholder)) },
+							singleLine = true,
+							modifier = Modifier.fillMaxWidth(),
+							enabled = !isDownloading,
+						)
+					}
 					Text(
 						text =
 							when {
@@ -351,24 +358,26 @@ fun ProfileScreen(
 						modifier = Modifier.fillMaxWidth(),
 						enabled = !isDownloading,
 					)
-					OutlinedTextField(
-						value = remoteUserAgent.value,
-						onValueChange = { remoteUserAgent.value = it },
-						label = { Text(stringResource(R.string.profile_ua_label)) },
-						placeholder = { Text(stringResource(R.string.profile_ua_placeholder)) },
-						singleLine = true,
-						modifier = Modifier.fillMaxWidth(),
-						enabled = !isDownloading,
-					)
-					OutlinedTextField(
-						value = remoteProxyUrl.value,
-						onValueChange = { remoteProxyUrl.value = it },
-						label = { Text(stringResource(R.string.profile_proxy_label)) },
-						placeholder = { Text(stringResource(R.string.profile_proxy_placeholder)) },
-						singleLine = true,
-						modifier = Modifier.fillMaxWidth(),
-						enabled = !isDownloading,
-					)
+					AdvancedOptions(false) {
+						OutlinedTextField(
+							value = remoteUserAgent.value,
+							onValueChange = { remoteUserAgent.value = it },
+							label = { Text(stringResource(R.string.profile_ua_label)) },
+							placeholder = { Text(stringResource(R.string.profile_ua_placeholder)) },
+							singleLine = true,
+							modifier = Modifier.fillMaxWidth(),
+							enabled = !isDownloading,
+						)
+						OutlinedTextField(
+							value = remoteProxyUrl.value,
+							onValueChange = { remoteProxyUrl.value = it },
+							label = { Text(stringResource(R.string.profile_proxy_label)) },
+							placeholder = { Text(stringResource(R.string.profile_proxy_placeholder)) },
+							singleLine = true,
+							modifier = Modifier.fillMaxWidth(),
+							enabled = !isDownloading,
+						)
+					}
 					Row(
 						verticalAlignment = Alignment.CenterVertically,
 						modifier =
@@ -466,6 +475,25 @@ fun ProfileScreen(
 		)
 	}
 
+	return ProfileActions(
+		add = { dialog = ProfileDialog.Source },
+		importFrom = importFrom,
+		info = { dialog = ProfileDialog.Info },
+		update = { dialog = ProfileDialog.Update(it) },
+		send = { openTransfer(it) },
+	)
+}
+
+@Destination<RootGraph>()
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ProfileScreen(
+	navigator: DestinationsNavigator,
+	modifier: Modifier = Modifier,
+	vm: ProfileViewModel = profileViewModel(),
+) {
+	val actions = rememberProfileActions(vm)
+	val context = LocalContext.current
 	Scaffold(
 		modifier = modifier,
 		topBar = {
@@ -473,7 +501,7 @@ fun ProfileScreen(
 				title = { Text(stringResource(R.string.profile_title)) },
 				windowInsets = WindowInsets(),
 				actions = {
-					IconButton(onClick = { dialog = ProfileDialog.Info }) {
+					IconButton(onClick = actions.info) {
 						Icon(
 							imageVector = Icons.Filled.Info,
 							contentDescription = stringResource(R.string.profile_compatibility_title),
@@ -492,87 +520,34 @@ fun ProfileScreen(
 					.padding(horizontal = 16.dp, vertical = 8.dp),
 			verticalArrangement = Arrangement.spacedBy(16.dp),
 		) {
-			// Current Active Profile Card
-			val active = vm.activeProfile
-			if (active != null) {
-				ActiveProfileCard(
-					profile = active,
-					onVerify = vm::verifyCurrentConfig,
-					isVerifying = vm.verification == Verification.Checking,
-					modifier = Modifier.fillMaxWidth(),
-				)
+			if (vm.profiles.isEmpty()) {
+				FirstProfile(actions.importFrom)
 			} else {
-				Card(
-					modifier = Modifier.fillMaxWidth(),
-					shape = MaterialTheme.shapes.extraLarge,
-					colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-				) {
-					Column(
-						modifier = Modifier.fillMaxWidth().padding(24.dp),
-						horizontalAlignment = Alignment.CenterHorizontally,
-					) {
-						Icon(
-							Icons.Default.FolderOpen,
-							contentDescription = null,
-							tint = MaterialTheme.colorScheme.outline,
-							modifier = Modifier.size(48.dp),
-						)
-						Spacer(modifier = Modifier.height(8.dp))
-						Text(
-							text = stringResource(R.string.profile_no_active),
-							style = MaterialTheme.typography.bodyMedium,
-							color = MaterialTheme.colorScheme.onSurfaceVariant,
-						)
-					}
+				FilledTonalButton(onClick = actions.add, modifier = Modifier.fillMaxWidth()) {
+					Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(20.dp))
+					Spacer(modifier = Modifier.width(8.dp))
+					Text(stringResource(R.string.profile_add))
 				}
+				Text(stringResource(R.string.profile_all_profiles, vm.profiles.size), style = MaterialTheme.typography.titleMedium)
 			}
-
-			FilledTonalButton(onClick = { dialog = ProfileDialog.Source(ProfileSource.Local) }, modifier = Modifier.fillMaxWidth()) {
-				Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(20.dp))
-				Spacer(modifier = Modifier.width(8.dp))
-				Text(stringResource(R.string.profile_add))
-			}
-
-			(vm.verification as? Verification.Result)?.let { result ->
-				VerificationResultCard(
-					result = result,
-					onDismiss = { vm.clearVerificationResult() },
-					modifier = Modifier.fillMaxWidth(),
-				)
-			}
-
-			// Profiles List
-			if (vm.profiles.isNotEmpty()) {
-				Text(
-					text = stringResource(R.string.profile_all_profiles, vm.profiles.size),
-					style = MaterialTheme.typography.titleMedium,
-					fontWeight = FontWeight.Bold,
-				)
-			}
-
-			// Display all profiles
-			// Keyed by profile id: without a stable key each card's remembered state
-			// (rename dialog text, open dropdown) follows the list position, so after
-			// deleting or re-activating a profile the neighbouring card would show the
-			// previous profile's name in its rename dialog.
-			vm.profiles.forEach { profile ->
+			vm.profiles.sortedByDescending { it.isActive }.forEach { profile ->
 				key(profile.id) {
 					ProfileCard(
 						profile = profile,
-						onSend = { openTransfer(profile) },
+						onSend = { actions.send(profile) },
 						onActivate = { vm.activateProfile(context, profile) },
 						onDelete = { vm.deleteProfile(context, profile) },
-						onRename = { newName -> vm.renameProfile(context, profile, newName) },
-						onUpdate =
-							if (profile.type == ProfileType.REMOTE) {
-								{
-									dialog = ProfileDialog.Update(profile.id)
-								}
-							} else {
-								null
-							},
+						onRename = { name -> vm.renameProfile(context, profile, name) },
+						onUpdate = if (profile.type == ProfileType.REMOTE) ({ actions.update(profile.id) }) else null,
+						onVerify = vm::verifyCurrentConfig,
+						isVerifying = vm.verification == Verification.Checking,
 						modifier = Modifier.fillMaxWidth(),
 					)
+					if (profile.isActive) {
+						(vm.verification as? Verification.Result)?.let { result ->
+							VerificationResultCard(result, vm::clearVerificationResult, Modifier.fillMaxWidth())
+						}
+					}
 				}
 			}
 		}
@@ -580,9 +555,7 @@ fun ProfileScreen(
 }
 
 private sealed interface ProfileDialog : Serializable {
-	data class Source(
-		val choice: ProfileSource,
-	) : ProfileDialog
+	data object Source : ProfileDialog
 
 	data class Name(
 		val uri: String,
@@ -598,7 +571,7 @@ private sealed interface ProfileDialog : Serializable {
 	data object Info : ProfileDialog
 }
 
-private enum class ProfileSource(
+internal enum class ProfileSource(
 	val label: Int,
 	val description: Int,
 	val icon: ImageVector,
@@ -609,49 +582,70 @@ private enum class ProfileSource(
 }
 
 @Composable
-private fun AddProfileDialog(
-	source: ProfileSource,
-	onSelect: (ProfileSource) -> Unit,
-	onDismiss: () -> Unit,
-	onContinue: () -> Unit,
+private fun AdvancedOptions(
+	initiallyExpanded: Boolean,
+	content: @Composable () -> Unit,
 ) {
-	AlertDialog(
-		onDismissRequest = onDismiss,
-		title = { Text(stringResource(R.string.profile_add)) },
-		text = {
-			Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-				Column(modifier = Modifier.selectableGroup()) {
-					ProfileSource.entries.forEach { option ->
-						val selected = option == source
-						Row(
-							modifier =
-								Modifier
-									.fillMaxWidth()
-									.selectable(selected = selected, role = Role.RadioButton, onClick = { onSelect(option) })
-									.heightIn(min = 48.dp),
-							horizontalArrangement = Arrangement.spacedBy(12.dp),
-							verticalAlignment = Alignment.CenterVertically,
-						) {
-							Icon(option.icon, contentDescription = null, modifier = Modifier.size(20.dp))
-							Text(stringResource(option.label), modifier = Modifier.weight(1f))
-							RadioButton(selected = selected, onClick = null)
-						}
-					}
+	var expanded by rememberSaveable { mutableStateOf(initiallyExpanded) }
+	TextButton(onClick = { expanded = !expanded }) {
+		Text(stringResource(R.string.advanced_options))
+		Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null)
+	}
+	if (expanded) content()
+}
+
+@Composable
+internal fun FirstProfile(onImport: (ProfileSource) -> Unit) {
+	Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+		val scheme = MaterialTheme.colorScheme
+		Surface(shape = MaterialTheme.shapes.extraLarge, color = scheme.primaryContainer) {
+			Row(
+				Modifier.fillMaxWidth().padding(24.dp),
+				verticalAlignment = Alignment.CenterVertically,
+				horizontalArrangement = Arrangement.spacedBy(12.dp),
+			) {
+				Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+					Text(stringResource(R.string.first_profile), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+					Text(stringResource(R.string.first_profile_hint), style = MaterialTheme.typography.bodyMedium)
 				}
-				Spacer(modifier = Modifier.height(12.dp))
-				Text(
-					text = stringResource(source.description),
-					modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-					style = MaterialTheme.typography.bodyMedium,
-					color = MaterialTheme.colorScheme.onSurfaceVariant,
-				)
+				Icon(Icons.Default.FolderOpen, null, Modifier.size(40.dp))
 			}
-		},
-		confirmButton = {
-			TextButton(onClick = onContinue) { Text(stringResource(R.string.profile_next)) }
-		},
-		dismissButton = {
-			TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
-		},
-	)
+		}
+		Text(
+			stringResource(R.string.choose_source),
+			style = MaterialTheme.typography.titleMedium,
+			modifier = Modifier.padding(start = 4.dp, top = 8.dp),
+		)
+		Surface(shape = MaterialTheme.shapes.large, color = scheme.surfaceContainer) {
+			ImportOptions(onImport)
+		}
+	}
+}
+
+@Composable
+private fun ImportOptions(
+	onImport: (ProfileSource) -> Unit,
+	modifier: Modifier = Modifier,
+) {
+	Column(modifier) {
+		ProfileSource.entries.forEachIndexed { index, option ->
+			if (index > 0) HorizontalDivider(Modifier.padding(start = 56.dp))
+			Row(
+				modifier = Modifier.fillMaxWidth().clickable { onImport(option) }.padding(16.dp),
+				horizontalArrangement = Arrangement.spacedBy(14.dp),
+				verticalAlignment = Alignment.CenterVertically,
+			) {
+				Icon(option.icon, null, tint = MaterialTheme.colorScheme.primary)
+				Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+					Text(stringResource(option.label), style = MaterialTheme.typography.titleSmall)
+					Text(
+						stringResource(option.description),
+						style = MaterialTheme.typography.bodySmall,
+						color = MaterialTheme.colorScheme.onSurfaceVariant,
+					)
+				}
+				Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(18.dp))
+			}
+		}
+	}
 }

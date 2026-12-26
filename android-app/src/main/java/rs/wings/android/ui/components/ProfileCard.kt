@@ -1,6 +1,7 @@
 package rs.wings.android.ui.components
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,8 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
@@ -19,12 +18,12 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.RadioButtonChecked
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -34,100 +33,27 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import rs.wings.android.R
 import rs.wings.android.formatSize
 import rs.wings.android.viewmodel.Verification
 import rs.wings.shared.model.Profile
+import rs.wings.shared.model.ProfileType
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-
-@Composable
-fun ActiveProfileCard(
-	profile: Profile,
-	onVerify: () -> Unit,
-	isVerifying: Boolean,
-	modifier: Modifier = Modifier,
-) {
-	ElevatedCard(
-		modifier = modifier,
-		colors =
-			CardDefaults.elevatedCardColors(
-				containerColor = MaterialTheme.colorScheme.primaryContainer,
-			),
-	) {
-		Column(modifier = Modifier.padding(16.dp)) {
-			Row(
-				verticalAlignment = Alignment.CenterVertically,
-			) {
-				Icon(
-					Icons.Default.CheckCircle,
-					contentDescription = null,
-					tint = MaterialTheme.colorScheme.primary,
-					modifier = Modifier.size(40.dp),
-				)
-				Spacer(modifier = Modifier.width(16.dp))
-				Column(modifier = Modifier.weight(1f)) {
-					Text(
-						text = stringResource(R.string.profile_active_config),
-						style = MaterialTheme.typography.labelMedium,
-						color = MaterialTheme.colorScheme.primary,
-					)
-					Spacer(modifier = Modifier.height(4.dp))
-					Text(
-						text = profile.name,
-						style = MaterialTheme.typography.titleMedium,
-						fontWeight = FontWeight.Bold,
-					)
-					Spacer(modifier = Modifier.height(2.dp))
-					Text(
-						text = formatFileSize(profile.fileSize),
-						style = MaterialTheme.typography.bodySmall,
-						color = MaterialTheme.colorScheme.onSurfaceVariant,
-					)
-				}
-			}
-			
-			Spacer(modifier = Modifier.height(12.dp))
-			
-			FilledTonalButton(
-				onClick = onVerify,
-				modifier = Modifier.fillMaxWidth(),
-				enabled = !isVerifying,
-			) {
-				if (isVerifying) {
-					CircularProgressIndicator(
-						modifier = Modifier.size(16.dp),
-						color = MaterialTheme.colorScheme.onSecondaryContainer,
-						strokeWidth = 2.dp,
-					)
-					Spacer(modifier = Modifier.width(8.dp))
-					Text(stringResource(R.string.verifying))
-				} else {
-					Icon(
-						Icons.Default.VerifiedUser,
-						contentDescription = null,
-						modifier = Modifier.size(16.dp),
-					)
-					Spacer(modifier = Modifier.width(8.dp))
-					Text(stringResource(R.string.profile_verify_btn))
-				}
-			}
-		}
-	}
-}
 
 private enum class ProfileCardMenu { Actions, Rename }
 
@@ -138,6 +64,8 @@ fun ProfileCard(
 	onActivate: () -> Unit,
 	onDelete: () -> Unit,
 	onRename: (String) -> Unit,
+	onVerify: () -> Unit,
+	isVerifying: Boolean,
 	modifier: Modifier = Modifier,
 	onUpdate: (() -> Unit)? = null,
 ) {
@@ -185,63 +113,39 @@ fun ProfileCard(
 		)
 	}
 	
-	OutlinedCard(
-		modifier = modifier.clickable(enabled = !profile.isActive) { onActivate() },
+	val scheme = MaterialTheme.colorScheme
+	Card(
+		modifier = if (profile.isActive) modifier else modifier.clickable(onClick = onActivate),
+		shape = MaterialTheme.shapes.large,
+		colors = CardDefaults.cardColors(containerColor = if (profile.isActive) scheme.primaryContainer else scheme.surfaceContainer),
 	) {
 		Row(
-			modifier = Modifier.padding(16.dp),
+			modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 14.dp, bottom = 14.dp),
 			verticalAlignment = Alignment.CenterVertically,
 		) {
 			Icon(
-				if (profile.isActive) Icons.Default.RadioButtonChecked else Icons.Default.RadioButtonUnchecked,
-				contentDescription = if (profile.isActive) "Active" else "Inactive",
-				tint = if (profile.isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-				modifier = Modifier.size(24.dp),
+				if (profile.isActive) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
+				contentDescription = null,
+				tint = if (profile.isActive) scheme.onPrimaryContainer else scheme.outline,
 			)
-			Spacer(modifier = Modifier.width(16.dp))
-			Column(modifier = Modifier.weight(1f)) {
-				Row(verticalAlignment = Alignment.CenterVertically) {
-					Text(
-						text = profile.name,
-						style = MaterialTheme.typography.bodyLarge,
-						fontWeight = if (profile.isActive) FontWeight.Bold else FontWeight.Normal,
-					)
-					if (profile.type == rs.wings.shared.model.ProfileType.REMOTE) {
-						Spacer(modifier = Modifier.width(4.dp))
-						Icon(
-							Icons.Default.Refresh,
-							contentDescription = "Remote",
-							tint = MaterialTheme.colorScheme.primary,
-							modifier = Modifier.size(16.dp),
-						)
-					}
-				}
-				Spacer(modifier = Modifier.height(2.dp))
+			Spacer(Modifier.width(12.dp))
+			Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+				val source = if (profile.type == ProfileType.REMOTE) R.string.profile_remote_config else R.string.profile_local_config
+				val status = if (profile.isActive) stringResource(R.string.profile_active_config) + " · " else ""
+				Text(status + stringResource(source), style = MaterialTheme.typography.labelMedium)
+				Text(profile.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+				val date = dateFormat.format(Date(profile.lastUpdated ?: profile.createdAt))
 				Text(
-					text = formatFileSize(profile.fileSize),
+					formatFileSize(profile.fileSize) + " · " + date,
 					style = MaterialTheme.typography.bodySmall,
-					color = MaterialTheme.colorScheme.onSurfaceVariant,
+					color = if (profile.isActive) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
 				)
-				Text(
-					text = dateFormat.format(Date(profile.createdAt)),
-					style = MaterialTheme.typography.bodySmall,
-					color = MaterialTheme.colorScheme.onSurfaceVariant,
-				)
-				val lastUpdated = profile.lastUpdated
-				if (profile.type == rs.wings.shared.model.ProfileType.REMOTE && lastUpdated != null) {
-					Text(
-						text = "${stringResource(R.string.profile_update_config)}: ${dateFormat.format(Date(lastUpdated))}",
-						style = MaterialTheme.typography.bodySmall,
-						color = MaterialTheme.colorScheme.primary,
-					)
-				}
 			}
-			
 			Box {
 				IconButton(onClick = { menu.value = ProfileCardMenu.Actions }) {
 					Icon(
 						Icons.Default.MoreVert,
-						contentDescription = "More options",
+						contentDescription = stringResource(R.string.action_more),
 					)
 				}
 				
@@ -310,6 +214,31 @@ fun ProfileCard(
 				}
 			}
 		}
+		if (profile.isActive) {
+			FilledTonalButton(
+				onClick = onVerify,
+				modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+				enabled = !isVerifying,
+			) {
+				if (isVerifying) {
+					CircularProgressIndicator(
+						modifier = Modifier.size(16.dp),
+						color = MaterialTheme.colorScheme.onSecondaryContainer,
+						strokeWidth = 2.dp,
+					)
+					Spacer(modifier = Modifier.width(8.dp))
+					Text(stringResource(R.string.verifying))
+				} else {
+					Icon(
+						Icons.Default.VerifiedUser,
+						contentDescription = null,
+						modifier = Modifier.size(16.dp),
+					)
+					Spacer(modifier = Modifier.width(8.dp))
+					Text(stringResource(R.string.profile_verify_btn))
+				}
+			}
+		}
 	}
 }
 
@@ -320,7 +249,8 @@ fun VerificationResultCard(
 	modifier: Modifier = Modifier,
 ) {
 	val isValid = result is Verification.Result.Valid
-	val scrollState = rememberScrollState()
+	var expanded by remember(result) { mutableStateOf(false) }
+	var truncated by remember(result) { mutableStateOf(false) }
 	
 	ElevatedCard(
 		modifier = modifier,
@@ -351,11 +281,7 @@ fun VerificationResultCard(
 			)
 			Spacer(modifier = Modifier.width(12.dp))
 			Column(
-				modifier =
-					Modifier
-						.weight(1f)
-						.height(300.dp)
-						.verticalScroll(scrollState),
+				modifier = Modifier.weight(1f),
 			) {
 				Text(
 					text = stringResource(R.string.validation_result),
@@ -383,15 +309,22 @@ fun VerificationResultCard(
 							MaterialTheme.colorScheme.onErrorContainer
 						},
 					fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+					maxLines = if (expanded) Int.MAX_VALUE else 3,
+					onTextLayout = { if (!expanded) truncated = it.hasVisualOverflow },
+					overflow = TextOverflow.Ellipsis,
 				)
+				if (expanded || truncated) {
+					TextButton(onClick = { expanded = !expanded }) {
+						Text(stringResource(if (expanded) R.string.collapse else R.string.expand))
+					}
+				}
 			}
 			IconButton(
 				onClick = onDismiss,
-				modifier = Modifier.size(24.dp),
 			) {
 				Icon(
 					Icons.Default.Close,
-					contentDescription = "Close",
+					contentDescription = stringResource(R.string.dismiss),
 					tint =
 						if (isValid) {
 							MaterialTheme.colorScheme.onTertiaryContainer

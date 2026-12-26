@@ -11,10 +11,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.WindowAdaptiveInfo
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import com.ramcosta.composedestinations.generated.NavGraphs
 import com.ramcosta.composedestinations.generated.destinations.HomeScreenDestination
@@ -47,9 +51,11 @@ internal fun ClashNavigationScaffold(
 ) {
 	val navigator = navController.rememberDestinationsNavigator()
 	val selectedItems = NavigationItem.entries.filter { navController.isRouteOnBackStackAsState(it.direction).value }
+	val size = LocalWindowInfo.current.containerDpSize
+	val useRail = size.width >= 840.dp && size.height >= 360.dp && size.height < 480.dp && LocalDensity.current.fontScale <= 1.3f
 	NavigationSuiteScaffold(
 		modifier = modifier,
-		layoutType = NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(adaptiveInfo),
+		layoutType = if (useRail) NavigationSuiteType.NavigationRail else NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(adaptiveInfo),
 		navigationSuiteItems = {
 			NavigationItem.entries.forEach { destination ->
 				val selected = destination in selectedItems
@@ -65,7 +71,7 @@ internal fun ClashNavigationScaffold(
 	)
 }
 
-private fun DestinationsNavigator.select(
+internal fun DestinationsNavigator.select(
 	item: NavigationItem,
 	selected: Boolean,
 ) {

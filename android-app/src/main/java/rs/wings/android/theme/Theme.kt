@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
@@ -39,7 +40,8 @@ fun WingsTheme(
 	content: @Composable () -> Unit,
 ) {
 	val context = LocalContext.current
-	val prefs = remember { context.getSharedPreferences("settings", Context.MODE_PRIVATE) }
+	val prefs = remember(context) { context.getSharedPreferences("settings", Context.MODE_PRIVATE) }
+	var theme by remember(prefs) { mutableStateOf(prefs.appTheme()) }
 
 	// Use state to make theme reactive to preference changes
 	var darkModePreference by remember {
@@ -50,6 +52,7 @@ fun WingsTheme(
 	DisposableEffect(prefs) {
 		val listener =
 			SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+				if (key == THEME_KEY) theme = prefs.appTheme()
 				if (key == "dark_mode") {
 					darkModePreference = prefs.getString("dark_mode", "SYSTEM") ?: "SYSTEM"
 				}
@@ -69,19 +72,27 @@ fun WingsTheme(
 			else -> darkTheme // SYSTEM or default
 		}
 
-	val colorScheme =
-		when {
-			dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-				if (useDarkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-			}
-
-			useDarkTheme -> DarkColorScheme
-			else -> LightColorScheme
-		}
-
 	MaterialTheme(
-		colorScheme = colorScheme,
+		colorScheme = themeColors(theme, useDarkTheme, dynamicColor),
 		typography = Typography,
 		content = content,
 	)
+}
+
+@Composable
+internal fun themeColors(
+	theme: AppTheme,
+	dark: Boolean,
+	dynamicColor: Boolean = true,
+): ColorScheme {
+	val context = LocalContext.current
+	return when {
+		theme == AppTheme.CATPPUCCIN -> if (dark) Mocha else Latte
+		dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+			if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+		}
+
+		dark -> DarkColorScheme
+		else -> LightColorScheme
+	}
 }

@@ -13,6 +13,9 @@ import kotlinx.coroutines.launch
 import rs.wings.android.R
 import rs.wings.android.data.AppData
 import rs.wings.android.service.NativeTproxy
+import rs.wings.android.theme.AppTheme
+import rs.wings.android.theme.THEME_KEY
+import rs.wings.android.theme.appTheme
 import rs.wings.android.ui.snackbar.SnackbarController
 import rs.wings.android.util.UI_SCALE_KEY
 import rs.wings.android.util.manualUiScale
@@ -39,6 +42,14 @@ class SettingsViewModel(
 	application: Application,
 ) : AndroidViewModel(application) {
 	private val prefs = application.getSharedPreferences("settings", Context.MODE_PRIVATE)
+
+	internal var theme by mutableStateOf(prefs.appTheme())
+		private set
+
+	internal fun updateTheme(value: AppTheme) {
+		theme = value
+		prefs.edit { putString(THEME_KEY, value.name) }
+	}
 
 	var darkModePreference: DarkModePreference by mutableStateOf(loadDarkModePreference())
 		private set
