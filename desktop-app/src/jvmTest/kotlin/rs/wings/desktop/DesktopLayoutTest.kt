@@ -14,6 +14,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
@@ -443,6 +445,34 @@ class DesktopLayoutTest {
 			onNodeWithText(label("copied")).assertIsDisplayed()
 			mainClock.advanceTimeBy(1700)
 			onNodeWithText(label("copyAddress")).assertIsDisplayed()
+		}
+
+	@Test
+	fun gpuSwitchShowsActualRendererAndPendingChanges() =
+		runDesktopComposeUiTest {
+			val prefs = InMemoryDesktopPreferences()
+			var appearance by mutableStateOf(Appearance(prefs))
+			var accelerated by mutableStateOf<Boolean?>(null)
+			setContent {
+				MaterialTheme {
+					SettingsPage(false, true, true, false, {}, {}, appearance, gpuAccelerated = accelerated)
+				}
+			}
+			val toggle = onNodeWithText(label("gpuRendering"))
+			toggle.assertDoesNotExist()
+			runOnIdle { accelerated = true }
+			toggle.performScrollTo().assertIsOn()
+			onNodeWithText(label("renderingGpu")).assertIsDisplayed()
+			toggle.performClick().assertIsOff()
+			onNodeWithText(label("renderingRestart")).assertIsDisplayed()
+			toggle.performClick().assertIsOn()
+			onNodeWithText(label("renderingRestart")).assertDoesNotExist()
+			runOnIdle { accelerated = false }
+			onNodeWithText(label("renderingFallback")).assertIsDisplayed()
+			toggle.performClick()
+			runOnIdle { appearance = Appearance(prefs) }
+			toggle.assertIsOff()
+			onNodeWithText(label("renderingCpu")).assertIsDisplayed()
 		}
 
 	@Test

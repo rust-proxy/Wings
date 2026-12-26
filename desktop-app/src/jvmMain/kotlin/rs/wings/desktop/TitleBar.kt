@@ -5,9 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.window.WindowDraggableArea
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,16 +15,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.FrameWindowScope
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowState
 import com.jetbrains.WindowDecorations
 import java.awt.Frame
-
-private val titleBarHeight = 36.dp
 
 @Composable
 internal fun NativeTitleBar(
@@ -81,20 +74,10 @@ internal fun CaptionButtons(
 	onClose: () -> Unit,
 ) {
 	val maximized = state.placement == WindowPlacement.Maximized
-	CaptionButton("−", label("minimizeWindow")) { state.isMinimized = true }
-	CaptionButton(if (maximized) "❐" else "□", label(if (maximized) "restoreWindow" else "maximizeWindow")) {
-		state.placement = if (maximized) WindowPlacement.Floating else WindowPlacement.Maximized
-	}
-	CaptionButton("×", label("closeWindow"), onClose)
-}
-
-@Composable
-private fun CaptionButton(
-	symbol: String,
-	description: String,
-	onClick: () -> Unit,
-) {
-	IconButton(onClick = onClick, modifier = Modifier.size(width = 44.dp, height = titleBarHeight)) {
-		Text(symbol, Modifier.clearAndSetSemantics { contentDescription = description })
-	}
+	CaptionButtons(
+		maximized = maximized,
+		onMinimize = { state.isMinimized = true },
+		onToggleMaximize = { state.placement = if (maximized) WindowPlacement.Floating else WindowPlacement.Maximized },
+		onClose = onClose,
+	)
 }

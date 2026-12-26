@@ -1,6 +1,7 @@
 package rs.wings.desktop
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -8,8 +9,11 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -19,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.rememberWindowState
 import com.compose.sdl.AppWindowIcon
+import com.compose.sdl.GpuMode
 import com.compose.sdl.Window
 import com.compose.sdl.nativeComposeApp
 import com.compose.sdl.showOpenFileDialog
@@ -26,8 +31,8 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import kotlin.time.TimeSource
 
-private const val MIN_WIDTH = 530
-private const val MIN_HEIGHT = 390
+internal const val MIN_WIDTH = 530
+internal const val MIN_HEIGHT = 390
 
 internal class NativeWindowPreferences(
 	private val prefs: DesktopPreferences,
@@ -106,13 +111,19 @@ fun main() {
 			} else {
 				null
 			}
+		var hitTest by remember { mutableStateOf(windowHitTest) }
 		Window(
 			onCloseRequest = closeWindow,
 			title = "Wings",
 			state = windowState,
+			gpu = if (appearance.gpuRenderingAtStartup) GpuMode.Auto else GpuMode.CpuRaster,
+			undecorated = hitTest != null,
 			icon = AppWindowIcon(light = listOf("icon/wings.rgba")),
 			onFrame = onFrameCallback,
 		) {
+			if (benchLog) {
+				LaunchedEffect(window) { println("WINGS_RENDERER=${window.rendererName}") }
+			}
 			val dark =
 				when (appearance.theme) {
 					"light" -> false
@@ -121,20 +132,24 @@ fun main() {
 				}
 			MaterialTheme(colorScheme = if (dark) darkColorScheme() else lightColorScheme()) {
 				Surface(Modifier.fillMaxSize()) {
-					val density = LocalDensity.current
-					CompositionLocalProvider(LocalDensity provides Density(density.density * appearance.scale / 100f, density.fontScale)) {
-						DesktopApp(
-							session = session,
-							profiles = profiles,
-							appearance = appearance,
-							prefs = prefs,
-							visible = !windowState.isMinimized,
-							onChooseFile = { _, onSelected ->
-								showOpenFileDialog { selected ->
-									if (selected != null) onSelected(selected)
-								}
-							},
-						)
+					Column {
+						hitTest?.let { NativeTitleBar(window, it, closeWindow, onUnsupported = { hitTest = null }) }
+						val density = LocalDensity.current
+						CompositionLocalProvider(LocalDensity provides Density(density.density * appearance.scale / 100f, density.fontScale)) {
+							DesktopApp(
+								session = session,
+								profiles = profiles,
+								appearance = appearance,
+								prefs = prefs,
+								visible = !windowState.isMinimized,
+								gpuAccelerated = window.gpuMode.isGpuAccelerated,
+								onChooseFile = { _, onSelected ->
+									showOpenFileDialog { selected ->
+										if (selected != null) onSelected(selected)
+									}
+								},
+							)
+						}
 					}
 				}
 			}

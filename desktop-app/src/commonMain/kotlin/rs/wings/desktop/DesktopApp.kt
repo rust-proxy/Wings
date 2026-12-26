@@ -17,6 +17,7 @@ internal fun DesktopApp(
 	appearance: Appearance,
 	prefs: DesktopPreferences,
 	visible: Boolean,
+	gpuAccelerated: Boolean? = null,
 	onChooseFile: (initialDirectory: String?, onSelected: (String) -> Unit) -> Unit,
 ) {
 	val profile = profiles.selected
@@ -105,6 +106,7 @@ internal fun DesktopApp(
 						session.manage(it)
 					},
 					appearance = appearance,
+					gpuAccelerated = gpuAccelerated,
 				)
 		}
 	}

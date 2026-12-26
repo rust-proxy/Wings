@@ -29,6 +29,7 @@ import rs.wings.desktop.resources.editSubscription
 import rs.wings.desktop.resources.en
 import rs.wings.desktop.resources.expandNavigation
 import rs.wings.desktop.resources.filterConnections
+import rs.wings.desktop.resources.gpuRendering
 import rs.wings.desktop.resources.installService
 import rs.wings.desktop.resources.invalidName
 import rs.wings.desktop.resources.invalidProfile
@@ -71,6 +72,10 @@ import rs.wings.desktop.resources.removeFailed
 import rs.wings.desktop.resources.removeProfile
 import rs.wings.desktop.resources.removeService
 import rs.wings.desktop.resources.rename
+import rs.wings.desktop.resources.renderingCpu
+import rs.wings.desktop.resources.renderingFallback
+import rs.wings.desktop.resources.renderingGpu
+import rs.wings.desktop.resources.renderingRestart
 import rs.wings.desktop.resources.restoreWindow
 import rs.wings.desktop.resources.resume
 import rs.wings.desktop.resources.running
@@ -131,6 +136,11 @@ internal val desktopStringResources: Map<String, StringResource> =
 		"profileReadFailed" to Res.string.profileReadFailed,
 		"removeFailed" to Res.string.removeFailed,
 		"theme" to Res.string.theme,
+		"gpuRendering" to Res.string.gpuRendering,
+		"renderingGpu" to Res.string.renderingGpu,
+		"renderingCpu" to Res.string.renderingCpu,
+		"renderingFallback" to Res.string.renderingFallback,
+		"renderingRestart" to Res.string.renderingRestart,
 		"system" to Res.string.system,
 		"dark" to Res.string.dark,
 		"light" to Res.string.light,

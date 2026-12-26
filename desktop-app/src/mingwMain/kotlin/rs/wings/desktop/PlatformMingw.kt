@@ -48,6 +48,8 @@ import platform.windows.WAIT_TIMEOUT
 import platform.windows.WaitForSingleObject
 import platform.windows.WriteFile
 
+internal actual val windowHitTest: WindowHitTest? = null
+
 private const val WINDOWS_EPOCH_DIFF_MS = 11644473600000L
 
 internal actual fun formatLocalTimestamp(epochMillis: Long): String =

@@ -19,6 +19,11 @@
 	<string name="profileReadFailed">读取配置列表失败，请检查 ~/.wings/desktop/profiles.json 的权限和内容。</string>
 	<string name="removeFailed">移除配置失败，请检查文件权限。</string>
 	<string name="theme">外观</string>
+	<string name="gpuRendering">使用 GPU 渲染</string>
+	<string name="renderingGpu">当前使用 GPU 渲染</string>
+	<string name="renderingCpu">当前使用 CPU 渲染</string>
+	<string name="renderingFallback">GPU 渲染不可用，已自动切换到 CPU 渲染</string>
+	<string name="renderingRestart">重启 Wings 后生效</string>
 	<string name="system">跟随系统</string>
 	<string name="dark">深色</string>
 	<string name="light">浅色</string>

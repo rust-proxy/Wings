@@ -9,7 +9,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-private class InMemoryDesktopPreferences : DesktopPreferences {
+internal class InMemoryDesktopPreferences : DesktopPreferences {
 	private val strings = mutableMapOf<String, String>()
 	private val ints = mutableMapOf<String, Int>()
 	private val booleans = mutableMapOf<String, Boolean>()
@@ -130,6 +130,22 @@ class DesktopCommonTest {
 		assertEquals(VpnSessionState.Stopped, idle.sessionState())
 		assertEquals(VpnSessionState.Ready(), idle.copy(id = "active").sessionState())
 		assertEquals(VpnSessionState.Failed(SessionFailure.UnexpectedExit), idle.copy(error = "failed").sessionState())
+	}
+
+	@Test
+	fun gpuRenderingChangesApplyOnNextLaunch() {
+		val prefs = InMemoryDesktopPreferences()
+		val initial = Appearance(prefs)
+		assertTrue(initial.gpuRendering)
+		initial.chooseGpuRendering(false)
+		assertFalse(initial.gpuRendering)
+		assertTrue(initial.gpuRenderingAtStartup)
+
+		val reopened = Appearance(prefs)
+		assertFalse(reopened.gpuRenderingAtStartup)
+		reopened.chooseGpuRendering(true)
+		assertFalse(reopened.gpuRenderingAtStartup)
+		assertTrue(Appearance(prefs).gpuRenderingAtStartup)
 	}
 
 	@Test

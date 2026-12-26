@@ -66,6 +66,14 @@ kotlin {
 	macosArm64()
 	linuxX64 {
 		binaries.all {
+			// Skiko 0.156.1's GLX loader only checks for a current context and resolves GL functions.
+			// Ask SDL for both so the same Skia code works with Wayland/EGL and X11/GLX.
+			linkerOpts(
+				"--wrap=glXGetCurrentContext",
+				"--defsym=__wrap_glXGetCurrentContext=SDL_GL_GetCurrentContext",
+				"--wrap=glXGetProcAddress",
+				"--defsym=__wrap_glXGetProcAddress=SDL_GL_GetProcAddress",
+			)
 			// Drop unused Konan sysroot DT_NEEDED entries such as libcrypt.so.1 on modern Linux distros.
 			linkerOpts("--as-needed")
 			// Fedora/Arch/NixOS FHS hosts place X11, OpenGL, and fontconfig in /usr/lib64.

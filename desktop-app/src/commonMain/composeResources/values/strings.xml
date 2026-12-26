@@ -19,6 +19,11 @@
 	<string name="profileReadFailed">Cannot load saved profiles. Check the permissions and contents of ~/.wings/desktop/profiles.json.</string>
 	<string name="removeFailed">Could not remove the profile. Check file permissions.</string>
 	<string name="theme">Appearance</string>
+	<string name="gpuRendering">Use GPU rendering</string>
+	<string name="renderingGpu">Currently using GPU rendering</string>
+	<string name="renderingCpu">Currently using CPU rendering</string>
+	<string name="renderingFallback">GPU rendering is unavailable. Wings switched to CPU rendering.</string>
+	<string name="renderingRestart">Restart Wings to apply this change.</string>
 	<string name="system">System</string>
 	<string name="dark">Dark</string>
 	<string name="light">Light</string>

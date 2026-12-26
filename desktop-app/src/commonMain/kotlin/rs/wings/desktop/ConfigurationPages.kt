@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
@@ -24,6 +25,7 @@ import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -213,6 +215,9 @@ internal class Appearance(
 
 	var language by mutableStateOf(prefs.getString("language", "system"))
 		private set
+	val gpuRenderingAtStartup = prefs.getBoolean("gpuRendering", true)
+	var gpuRendering by mutableStateOf(gpuRenderingAtStartup)
+		private set
 
 	init {
 		useLanguage(language)
@@ -227,6 +232,11 @@ internal class Appearance(
 	fun chooseTheme(value: String) {
 		theme = value
 		prefs.putString("theme", value)
+	}
+
+	fun chooseGpuRendering(enabled: Boolean) {
+		gpuRendering = enabled
+		prefs.putBoolean("gpuRendering", enabled)
 	}
 
 	fun resize(value: Int) {
@@ -244,6 +254,7 @@ internal fun SettingsPage(
 	onMode: (Boolean) -> Unit,
 	onManage: (Boolean) -> Unit,
 	appearance: Appearance,
+	gpuAccelerated: Boolean? = null,
 ) {
 	Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
 		PageHeading(DesktopPage.Settings)
@@ -284,6 +295,9 @@ internal fun SettingsPage(
 				FilterChip(selected = appearance.theme == theme, onClick = { appearance.chooseTheme(theme) }, label = { Text(label(theme)) })
 			}
 		}
+		if (gpuAccelerated != null) {
+			GpuRenderingSetting(appearance, gpuAccelerated)
+		}
 		Text(label("language"), style = MaterialTheme.typography.titleMedium)
 		FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 			for (code in listOf("system", "zh", "en")) {
@@ -298,5 +312,33 @@ internal fun SettingsPage(
 		}
 		Text(label("about"), style = MaterialTheme.typography.titleMedium)
 		SelectionContainer { Text("${label("version")} $desktopVersion") }
+	}
+}
+
+@Composable
+private fun GpuRenderingSetting(
+	appearance: Appearance,
+	gpuAccelerated: Boolean,
+) {
+	val status =
+		when {
+			appearance.gpuRendering != appearance.gpuRenderingAtStartup -> "renderingRestart"
+			gpuAccelerated -> "renderingGpu"
+			appearance.gpuRendering -> "renderingFallback"
+			else -> "renderingCpu"
+		}
+	Row(
+		Modifier
+			.fillMaxWidth()
+			.toggleable(value = appearance.gpuRendering, role = Role.Switch, onValueChange = appearance::chooseGpuRendering)
+			.padding(vertical = 4.dp),
+		verticalAlignment = Alignment.CenterVertically,
+		horizontalArrangement = Arrangement.spacedBy(16.dp),
+	) {
+		Column(Modifier.weight(1f)) {
+			Text(label("gpuRendering"), style = MaterialTheme.typography.titleMedium)
+			Text(label(status), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+		}
+		Switch(checked = appearance.gpuRendering, onCheckedChange = null)
 	}
 }
