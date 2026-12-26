@@ -244,7 +244,9 @@
     <string name="theme_catppuccin">Catppuccin</string>
     <string name="theme_dynamic_hint">Uses your system colors</string>
     <string name="theme_static_hint">Uses preset colors. System colors require Android 12 or later.</string>
-    <string name="theme_catppuccin_hint">Latte in light mode · Mocha in dark mode</string>
+    <string name="theme_catppuccin_hint">Latte · Frappé · Macchiato · Mocha</string>
+    <string name="catppuccin_flavor">Catppuccin flavor</string>
+    <string name="catppuccin_system">System · Latte / %1$s</string>
     <string name="ui_scale_preview">Preview · Wings</string>
     <string name="first_profile">Add your first profile</string>
     <string name="first_profile_hint">Import a profile to start the proxy</string>

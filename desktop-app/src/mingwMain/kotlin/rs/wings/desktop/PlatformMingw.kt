@@ -2,6 +2,8 @@
 
 package rs.wings.desktop
 
+import androidx.compose.ui.graphics.Color
+import kotlinx.cinterop.IntVar
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.alloc
 import kotlinx.cinterop.memScoped
@@ -24,6 +26,7 @@ import platform.windows.CreateDirectoryW
 import platform.windows.CreatePipe
 import platform.windows.CreateProcessW
 import platform.windows.DWORDVar
+import platform.windows.DwmGetColorizationColor
 import platform.windows.FILETIME
 import platform.windows.FileTimeToLocalFileTime
 import platform.windows.FileTimeToSystemTime
@@ -294,3 +297,10 @@ private class Win32CtlProcess(
 		CloseHandle(processHandle)
 	}
 }
+
+internal actual suspend fun systemAccentColor(): Color? =
+	memScoped {
+		val argb = alloc<DWORDVar>()
+		val opaque = alloc<IntVar>()
+		if (DwmGetColorizationColor(argb.ptr, opaque.ptr) == 0) Color(argb.value.toInt()).copy(alpha = 1f) else null
+	}

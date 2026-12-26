@@ -125,7 +125,9 @@
 	<string name="moreActions">More actions</string>
 	<string name="networkSettings">Network</string>
 	<string name="performance">Performance</string>
-	<string name="colorTheme">Theme</string>
+	<string name="colorTheme">Color theme</string>
+	<string name="catppuccinFlavor">Catppuccin flavor</string>
+	<string name="colorMode">Color mode</string>
 	<string name="renderingBackend">Current renderer</string>
 	<string name="peakRate">Peak</string>
 </resources>

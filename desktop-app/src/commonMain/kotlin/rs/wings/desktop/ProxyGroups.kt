@@ -233,7 +233,12 @@ private fun GroupList(
 						val unit = label(if (count == 1) "node" else "nodes")
 						Text("${group.proxyType}  ·  $count $unit", style = MaterialTheme.typography.bodySmall)
 						group.now?.takeIf { it.isNotBlank() }?.let {
-							Text("${label("currentNode")}  $it", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+							val scheme = MaterialTheme.colorScheme
+							Text(
+								"${label("currentNode")}  $it",
+								style = MaterialTheme.typography.labelMedium,
+								color = if (group.name == selected) scheme.onSecondaryContainer else scheme.primary,
+							)
 						}
 					}
 				}

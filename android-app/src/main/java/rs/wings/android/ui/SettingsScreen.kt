@@ -91,6 +91,8 @@ import rs.wings.shared.model.MAX_UI_SCALE
 import rs.wings.shared.model.MIN_UI_SCALE
 import rs.wings.shared.model.UI_SCALE_STEP
 import rs.wings.shared.model.UiScale
+import rs.wings.theme.CatppuccinFlavor
+import rs.wings.theme.FlavorSwatch
 import kotlin.math.roundToInt
 
 private val DarkModePreference.labelRes: Int
@@ -120,6 +122,8 @@ fun SettingsScreen(
 	viewModel: SettingsViewModel = viewModel(),
 ) {
 	val session by viewModel.session.collectAsStateWithLifecycle()
+	val catppuccin = viewModel.theme == AppTheme.CATPPUCCIN
+	val modeTitle = stringResource(if (catppuccin) R.string.catppuccin_flavor else R.string.settings_dark_mode)
 
 	var dialog by rememberSaveable { mutableStateOf<SettingsDialog?>(null) }
 	val context = LocalContext.current
@@ -172,8 +176,17 @@ fun SettingsScreen(
 					HorizontalDivider(modifier = Modifier.padding(start = 56.dp))
 					SettingsItem(
 						icon = Icons.Default.DarkMode,
-						title = stringResource(R.string.settings_dark_mode),
-						subtitle = stringResource(viewModel.darkModePreference.labelRes),
+						title = modeTitle,
+						subtitle =
+							if (catppuccin) {
+								when (viewModel.darkModePreference) {
+									DarkModePreference.SYSTEM -> systemFlavors(viewModel.darkFlavor)
+									DarkModePreference.LIGHT -> CatppuccinFlavor.LATTE.title
+									DarkModePreference.DARK -> viewModel.darkFlavor.title
+								}
+							} else {
+								stringResource(viewModel.darkModePreference.labelRes)
+							},
 						onClick = {
 							dialog = SettingsDialog.DarkMode
 						},
@@ -370,9 +383,8 @@ fun SettingsScreen(
 			)
 		}
 
-		// Dark Mode Dialog
 		if (dialog == SettingsDialog.Theme) {
-			ThemeDialog(viewModel.theme, onDismiss = { dialog = null }) {
+			ThemeDialog(viewModel.theme, viewModel.darkFlavor, onDismiss = { dialog = null }) {
 				viewModel.updateTheme(it)
 				dialog = null
 			}
@@ -380,10 +392,12 @@ fun SettingsScreen(
 
 		if (dialog == SettingsDialog.DarkMode) {
 			DarkModeDialog(
+				title = modeTitle,
 				currentPreference = viewModel.darkModePreference,
+				darkFlavor = viewModel.darkFlavor.takeIf { catppuccin },
 				onDismiss = { dialog = null },
-				onConfirm = { preference ->
-					viewModel.updateDarkModePreference(preference)
+				onConfirm = { preference, flavor ->
+					viewModel.updateDarkModePreference(preference, flavor)
 					dialog = null
 				},
 			)
@@ -607,37 +621,55 @@ private fun UiScaleDialog(
 }
 
 @Composable
+private fun systemFlavors(darkFlavor: CatppuccinFlavor): String = stringResource(R.string.catppuccin_system, darkFlavor.title)
+
+@Composable
 private fun DarkModeDialog(
+	title: String,
 	currentPreference: DarkModePreference,
+	darkFlavor: CatppuccinFlavor?,
 	onDismiss: () -> Unit,
-	onConfirm: (DarkModePreference) -> Unit,
+	onConfirm: (DarkModePreference, CatppuccinFlavor?) -> Unit,
 ) {
-	var selectedPreference by remember { mutableStateOf(currentPreference) }
+	var mode by remember { mutableStateOf(currentPreference) }
+	var selectedDark by remember { mutableStateOf(darkFlavor) }
 
 	AlertDialog(
 		onDismissRequest = onDismiss,
-		title = { Text(stringResource(R.string.settings_dark_mode)) },
+		title = { Text(title) },
 		text = {
-			Column(modifier = Modifier.selectableGroup()) {
+			Column(Modifier.verticalScroll(rememberScrollState()).selectableGroup()) {
 				PreferenceOption(
-					text = stringResource(DarkModePreference.SYSTEM.labelRes),
-					selected = selectedPreference == DarkModePreference.SYSTEM,
-					onClick = { selectedPreference = DarkModePreference.SYSTEM },
+					text = selectedDark?.let { systemFlavors(it) } ?: stringResource(R.string.dark_mode_system),
+					selected = mode == DarkModePreference.SYSTEM,
+					onClick = { mode = DarkModePreference.SYSTEM },
 				)
-				PreferenceOption(
-					text = stringResource(DarkModePreference.LIGHT.labelRes),
-					selected = selectedPreference == DarkModePreference.LIGHT,
-					onClick = { selectedPreference = DarkModePreference.LIGHT },
-				)
-				PreferenceOption(
-					text = stringResource(DarkModePreference.DARK.labelRes),
-					selected = selectedPreference == DarkModePreference.DARK,
-					onClick = { selectedPreference = DarkModePreference.DARK },
-				)
+				if (darkFlavor == null) {
+					for (option in listOf(DarkModePreference.LIGHT, DarkModePreference.DARK)) {
+						PreferenceOption(
+							text = stringResource(option.labelRes),
+							selected = mode == option,
+							onClick = { mode = option },
+						)
+					}
+				} else {
+					for (flavor in CatppuccinFlavor.entries) {
+						val option = if (flavor.dark) DarkModePreference.DARK else DarkModePreference.LIGHT
+						PreferenceOption(
+							text = flavor.title,
+							selected = mode == option && (!flavor.dark || selectedDark == flavor),
+							trailingContent = { FlavorSwatch(flavor) },
+							onClick = {
+								mode = option
+								if (flavor.dark) selectedDark = flavor
+							},
+						)
+					}
+				}
 			}
 		},
 		confirmButton = {
-			TextButton(onClick = { onConfirm(selectedPreference) }) {
+			TextButton(onClick = { onConfirm(mode, selectedDark) }) {
 				Text(stringResource(android.R.string.ok))
 			}
 		},
@@ -653,6 +685,7 @@ private fun DarkModeDialog(
 internal fun PreferenceOption(
 	text: String,
 	selected: Boolean,
+	trailingContent: (@Composable () -> Unit)? = null,
 	onClick: () -> Unit,
 ) {
 	Row(
@@ -672,9 +705,10 @@ internal fun PreferenceOption(
 		)
 		Text(
 			text = text,
-			modifier = Modifier.padding(start = 16.dp),
+			modifier = if (trailingContent == null) Modifier.padding(start = 16.dp) else Modifier.weight(1f).padding(horizontal = 16.dp),
 			style = MaterialTheme.typography.bodyLarge,
 		)
+		trailingContent?.invoke()
 	}
 }
 
@@ -753,6 +787,7 @@ private fun LanguageOption(
 @Composable
 private fun ThemeDialog(
 	selected: AppTheme,
+	darkFlavor: CatppuccinFlavor,
 	onDismiss: () -> Unit,
 	onSelect: (AppTheme) -> Unit,
 ) {
@@ -763,7 +798,7 @@ private fun ThemeDialog(
 		text = {
 			Column(Modifier.verticalScroll(rememberScrollState()).selectableGroup()) {
 				AppTheme.entries.forEach { option ->
-					val colors = themeColors(option, dark)
+					val colors = themeColors(option, dark, darkFlavor)
 					val description =
 						when {
 							option == AppTheme.CATPPUCCIN -> R.string.theme_catppuccin_hint

@@ -243,7 +243,9 @@
     <string name="theme_catppuccin">Catppuccin</string>
     <string name="theme_dynamic_hint">根据系统壁纸和配色自动调整</string>
     <string name="theme_static_hint">使用默认配色，Android 12 及以上可跟随系统配色</string>
-    <string name="theme_catppuccin_hint">浅色 Latte · 深色 Mocha</string>
+    <string name="theme_catppuccin_hint">Latte · Frappé · Macchiato · Mocha</string>
+    <string name="catppuccin_flavor">Catppuccin 风格</string>
+    <string name="catppuccin_system">跟随系统 · Latte / %1$s</string>
     <string name="ui_scale_preview">界面预览 · Wings</string>
     <string name="first_profile">添加首个配置</string>
     <string name="first_profile_hint">导入配置后即可启动代理</string>

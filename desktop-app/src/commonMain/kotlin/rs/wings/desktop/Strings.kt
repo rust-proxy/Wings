@@ -11,9 +11,11 @@ import rs.wings.desktop.resources.addProfile
 import rs.wings.desktop.resources.advancedOptions
 import rs.wings.desktop.resources.backToGroups
 import rs.wings.desktop.resources.cancel
+import rs.wings.desktop.resources.catppuccinFlavor
 import rs.wings.desktop.resources.choose
 import rs.wings.desktop.resources.closeWindow
 import rs.wings.desktop.resources.collapseNavigation
+import rs.wings.desktop.resources.colorMode
 import rs.wings.desktop.resources.colorTheme
 import rs.wings.desktop.resources.connections
 import rs.wings.desktop.resources.connectionsFailed
@@ -262,6 +264,8 @@ internal val desktopStringResources: Map<String, StringResource> =
 		"networkSettings" to Res.string.networkSettings,
 		"performance" to Res.string.performance,
 		"colorTheme" to Res.string.colorTheme,
+		"colorMode" to Res.string.colorMode,
+		"catppuccinFlavor" to Res.string.catppuccinFlavor,
 		"renderingBackend" to Res.string.renderingBackend,
 		"peakRate" to Res.string.peakRate,
 		"about" to Res.string.about,

@@ -125,7 +125,9 @@
 	<string name="moreActions">更多操作</string>
 	<string name="networkSettings">网络</string>
 	<string name="performance">性能</string>
-	<string name="colorTheme">主题</string>
+	<string name="colorTheme">配色主题</string>
+	<string name="catppuccinFlavor">Catppuccin 风格</string>
+	<string name="colorMode">明暗模式</string>
 	<string name="renderingBackend">当前渲染器</string>
 	<string name="peakRate">峰值</string>
 </resources>

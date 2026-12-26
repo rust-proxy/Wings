@@ -17,6 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import rs.wings.theme.CatppuccinFlavor
 
 private val DarkColorScheme =
 	darkColorScheme(
@@ -42,6 +43,7 @@ fun WingsTheme(
 	val context = LocalContext.current
 	val prefs = remember(context) { context.getSharedPreferences("settings", Context.MODE_PRIVATE) }
 	var theme by remember(prefs) { mutableStateOf(prefs.appTheme()) }
+	var darkFlavor by remember(prefs) { mutableStateOf(prefs.darkFlavor()) }
 
 	// Use state to make theme reactive to preference changes
 	var darkModePreference by remember {
@@ -53,6 +55,7 @@ fun WingsTheme(
 		val listener =
 			SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
 				if (key == THEME_KEY) theme = prefs.appTheme()
+				if (key == DARK_FLAVOR_KEY) darkFlavor = prefs.darkFlavor()
 				if (key == "dark_mode") {
 					darkModePreference = prefs.getString("dark_mode", "SYSTEM") ?: "SYSTEM"
 				}
@@ -73,7 +76,7 @@ fun WingsTheme(
 		}
 
 	MaterialTheme(
-		colorScheme = themeColors(theme, useDarkTheme, dynamicColor),
+		colorScheme = themeColors(theme, useDarkTheme, darkFlavor, dynamicColor),
 		typography = Typography,
 		content = content,
 	)
@@ -83,11 +86,12 @@ fun WingsTheme(
 internal fun themeColors(
 	theme: AppTheme,
 	dark: Boolean,
+	darkFlavor: CatppuccinFlavor,
 	dynamicColor: Boolean = true,
 ): ColorScheme {
 	val context = LocalContext.current
 	return when {
-		theme == AppTheme.CATPPUCCIN -> if (dark) Mocha else Latte
+		theme == AppTheme.CATPPUCCIN -> darkFlavor.forMode(dark).colors
 		dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
 			if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
 		}

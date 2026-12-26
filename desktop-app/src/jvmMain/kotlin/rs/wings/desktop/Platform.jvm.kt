@@ -7,20 +7,25 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.ResourceEnvironment
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.getSystemResourceEnvironment
+import java.awt.SystemColor
 import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
 import java.io.File
+import java.io.IOException
 import java.text.DateFormat
 import java.text.NumberFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.TimeUnit
 import java.util.prefs.Preferences
 
 internal class JvmDesktopPreferences(
@@ -122,4 +127,27 @@ internal actual fun PlatformVerticalScrollbar(
 	modifier: Modifier,
 ) {
 	VerticalScrollbar(rememberScrollbarAdapter(state), modifier)
+}
+
+internal actual suspend fun systemAccentColor(): Color? {
+	val os = System.getProperty("os.name")
+	if (os.startsWith("Mac")) return Color(SystemColor.textHighlight.rgb)
+	if (os.startsWith("Windows")) {
+		val color = Toolkit.getDefaultToolkit().getDesktopProperty("win.dwm.colorizationColor") as? java.awt.Color
+		return color?.let { Color(it.rgb).copy(alpha = 1f) }
+	}
+	if (!os.startsWith("Linux")) return null
+	return withContext(ioDispatcher) {
+		try {
+			val process = ProcessBuilder(PORTAL_ACCENT_COMMAND.split(' ')).redirectError(ProcessBuilder.Redirect.DISCARD).start()
+			try {
+				if (!process.waitFor(2, TimeUnit.SECONDS) || process.exitValue() != 0) return@withContext null
+				process.inputStream.bufferedReader().use { it.readLine()?.let(::parsePortalAccent) }
+			} finally {
+				if (process.isAlive) process.destroyForcibly()
+			}
+		} catch (_: IOException) {
+			null
+		}
+	}
 }

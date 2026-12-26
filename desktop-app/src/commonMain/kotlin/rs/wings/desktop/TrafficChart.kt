@@ -25,7 +25,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 import rs.wings.shared.viewmodel.TRAFFIC_WINDOW_NANOS
 import rs.wings.shared.viewmodel.TrafficSample
@@ -34,11 +33,7 @@ import rs.wings.shared.viewmodel.withSample
 @Composable
 internal fun trafficColor(download: Boolean): Color {
 	val scheme = MaterialTheme.colorScheme
-	return when {
-		download -> scheme.primary
-		scheme.surface.luminance() < 0.5f -> Color(0xFF55DCC7)
-		else -> Color(0xFF007968)
-	}
+	return if (download) scheme.primary else scheme.tertiary
 }
 
 @Composable

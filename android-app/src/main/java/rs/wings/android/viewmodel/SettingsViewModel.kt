@@ -14,11 +14,14 @@ import rs.wings.android.R
 import rs.wings.android.data.AppData
 import rs.wings.android.service.NativeTproxy
 import rs.wings.android.theme.AppTheme
+import rs.wings.android.theme.DARK_FLAVOR_KEY
 import rs.wings.android.theme.THEME_KEY
 import rs.wings.android.theme.appTheme
+import rs.wings.android.theme.darkFlavor
 import rs.wings.android.ui.snackbar.SnackbarController
 import rs.wings.android.util.UI_SCALE_KEY
 import rs.wings.android.util.manualUiScale
+import rs.wings.theme.CatppuccinFlavor
 
 enum class DarkModePreference {
 	SYSTEM,
@@ -44,6 +47,9 @@ class SettingsViewModel(
 	private val prefs = application.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
 	internal var theme by mutableStateOf(prefs.appTheme())
+		private set
+
+	internal var darkFlavor by mutableStateOf(prefs.darkFlavor())
 		private set
 
 	internal fun updateTheme(value: AppTheme) {
@@ -166,9 +172,18 @@ class SettingsViewModel(
 		return value.toSet()
 	}
 
-	fun updateDarkModePreference(preference: DarkModePreference) {
+	internal fun updateDarkModePreference(
+		preference: DarkModePreference,
+		flavor: CatppuccinFlavor? = null,
+	) {
 		darkModePreference = preference
-		prefs.edit { putString("dark_mode", preference.name) }
+		prefs.edit {
+			putString("dark_mode", preference.name)
+			if (flavor != null && flavor.dark) {
+				darkFlavor = flavor
+				putString(DARK_FLAVOR_KEY, flavor.name)
+			}
+		}
 	}
 
 	internal fun updateUiScale(percent: Int?) {

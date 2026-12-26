@@ -1,9 +1,7 @@
 package rs.wings.desktop
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -84,13 +82,7 @@ fun main() =
 				val bytes = Res.readBytes("files/wings.png")
 				window.iconImage = ImageIO.read(ByteArrayInputStream(bytes))
 			}
-			val dark =
-				when (appearance.theme) {
-					"light" -> false
-					"dark" -> true
-					else -> isSystemInDarkTheme()
-				}
-			MaterialTheme(colorScheme = desktopColors(dark)) {
+			DesktopTheme(appearance) {
 				Surface(Modifier.fillMaxSize()) {
 					Column {
 						if (decorations != null) {

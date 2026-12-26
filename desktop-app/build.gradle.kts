@@ -102,6 +102,7 @@ kotlin {
 	sourceSets {
 		commonMain {
 			kotlin.srcDir(generateVersion)
+			kotlin.srcDir(rootProject.file("shared/src/composeMain/kotlin"))
 			dependencies {
 				implementation(project(":shared"))
 				implementation(libs.desktop.runtime)
@@ -113,6 +114,7 @@ kotlin {
 				implementation(libs.desktop.foundation)
 				implementation(libs.desktop.foundation.layout)
 				implementation(libs.desktop.material3)
+				implementation(libs.material.color.utilities)
 				implementation(libs.androidx.window.core)
 				implementation(libs.desktop.resources)
 				implementation(libs.kotlinx.serialization.json)

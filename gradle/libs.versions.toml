@@ -1,6 +1,7 @@
 [versions]
 composeMultiplatform = "1.13.0"
 composeDesktopNative = "1.13.0-2"
+materialKolor = "6.1.1"
 firebaseBom = "35.2.0"
 googleServices = "4.6.0"
 crashlyticsPlugin = "3.0.8"
@@ -38,6 +39,8 @@ desktop-material3 = { module = "org.jetbrains.compose.material3:material3", vers
 desktop-native-window = { module = "com.bitsycore.compose:desktop-native-window", version.ref = "composeDesktopNative" }
 androidx-window-core = { module = "androidx.window:window-core", version = "1.5.1" }
 desktop-resources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "composeMultiplatform" }
+# The utilities-only KMP fork also publishes Linux and MinGW artifacts.
+material-color-utilities = { module = "dev.brahmkshatriya.material-kolor:material-color-utilities", version.ref = "materialKolor" }
 desktop-ui-test = { module = "org.jetbrains.compose.ui:ui-test", version.ref = "composeMultiplatform" }
 firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "firebaseBom" }
 firebase-analytics = { module = "com.google.firebase:firebase-analytics" }

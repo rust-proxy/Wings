@@ -25,7 +25,7 @@
 - **流量与连接一览**：查看实时网速、最近一分钟的流量趋势和活跃连接详情。
 
 - **同 Wi-Fi 快捷互传**：手机端内置 LocalSend，连上同一 Wi-Fi 即可在设备间互传配置。
-- **个性化外观**：支持浅色与深色模式（可跟随系统）、简体中文与 English 切换，以及界面大小缩放。Android 端可选择 Material You 或 Catppuccin（浅色 Latte、深色 Mocha）。
+- **个性化外观**：支持浅色与深色模式（可跟随系统）、简体中文与 English 切换，以及界面大小缩放。Android 和桌面端均可选择 Material You 或 Catppuccin（Latte、Frappé、Macchiato、Mocha）。
 
 ## 界面预览
 

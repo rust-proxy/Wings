@@ -5,12 +5,11 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import rs.wings.android.theme.AppTheme
-import rs.wings.android.theme.Latte
-import rs.wings.android.theme.Mocha
 import rs.wings.android.ui.filterProxyGroups
 import rs.wings.android.ui.sortByLatency
 import rs.wings.shared.data.ProxyInfo
 import rs.wings.shared.viewmodel.ProxyDelay
+import rs.wings.theme.CatppuccinFlavor
 
 class AppearanceAndProxyTest {
 	@Test
@@ -21,10 +20,22 @@ class AppearanceAndProxyTest {
 	}
 
 	@Test
+	fun catppuccinKeepsThePreferredDarkFlavorInSystemMode() {
+		for (value in listOf(null, "unknown", "LATTE")) {
+			assertEquals(CatppuccinFlavor.MOCHA, CatppuccinFlavor.darkFromSetting(value))
+		}
+		for (flavor in CatppuccinFlavor.entries.filter { it.dark }) {
+			val saved = CatppuccinFlavor.darkFromSetting(flavor.name)
+			assertEquals(CatppuccinFlavor.LATTE, saved.forMode(false))
+			assertEquals(flavor, saved.forMode(true))
+		}
+	}
+
+	@Test
 	fun catppuccinTextStaysLegibleOnCardsAndSelection() {
-		assertTrue(Latte.surface.luminance() > 0.5f)
-		assertTrue(Mocha.surface.luminance() < 0.5f)
-		for (scheme in listOf(Latte, Mocha)) {
+		for (flavor in CatppuccinFlavor.entries) {
+			val scheme = flavor.colors
+			assertEquals(flavor.dark, scheme.surface.luminance() < 0.5f)
 			val pairs =
 				listOf(
 					scheme.onSurface to scheme.surface,

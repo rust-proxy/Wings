@@ -6,11 +6,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
@@ -487,6 +489,41 @@ class DesktopLayoutTest {
 			onNodeWithText(label("copied")).assertIsDisplayed()
 			mainClock.advanceTimeBy(1700)
 			onNodeWithText(label("copyAddress")).assertIsDisplayed()
+		}
+
+	@Test
+	fun paletteAndModeApplyImmediatelyInCompactSettings() =
+		runDesktopComposeUiTest {
+			val appearance = Appearance(InMemoryDesktopPreferences()).apply { chooseTheme("light") }
+			var primary = Color.Unspecified
+			setContent {
+				MaterialTheme(colorScheme = appearance.colors(appearance.palette)) {
+					val scheme = MaterialTheme.colorScheme
+					SideEffect { primary = scheme.primary }
+					Box(Modifier.size(353.dp, 236.dp)) {
+						SettingsPage(false, true, true, false, {}, {}, appearance)
+					}
+				}
+			}
+			onNodeWithText("Catppuccin").performScrollTo().performClick().assertIsSelected()
+			runOnIdle { assertEquals(Color(0xFF8839EF), primary) }
+			for ((title, expected) in listOf(
+				"Frappé" to Color(0xFFCA9EE6),
+				"Macchiato" to Color(0xFFC6A0F6),
+				"Latte" to Color(0xFF8839EF),
+				"Mocha" to Color(0xFFCBA6F7),
+			)) {
+				onNodeWithText(title).performScrollTo().performClick().assertIsSelected()
+				runOnIdle { assertEquals(expected, primary) }
+			}
+			onAllNodesWithText(label("system"))[0].performScrollTo().performClick().assertIsSelected()
+			onNodeWithText("Latte / Mocha").performScrollTo().assertIsDisplayed()
+			onNodeWithText("Mocha").performScrollTo().performClick()
+			onNodeWithText("Material You").performScrollTo().performClick().assertIsSelected()
+			runOnIdle {
+				assertEquals("dark", appearance.theme)
+				assertEquals(desktopColors(DesktopPalette.MATERIAL_YOU, true, wingsPurple).primary, primary)
+			}
 		}
 
 	@Test

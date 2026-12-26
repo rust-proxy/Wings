@@ -1,5 +1,6 @@
 package rs.wings.desktop
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.AlertDialog
@@ -42,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import rs.wings.desktop.resources.Res
@@ -55,6 +58,8 @@ import rs.wings.shared.model.MIN_UI_SCALE
 import rs.wings.shared.model.Profile
 import rs.wings.shared.model.ProfileType
 import rs.wings.shared.model.UI_SCALE_STEP
+import rs.wings.theme.CatppuccinFlavor
+import rs.wings.theme.FlavorSwatch
 
 @Composable
 internal fun ProfilePage(
@@ -269,6 +274,12 @@ internal fun SubscriptionDialog(
 internal class Appearance(
 	private val prefs: DesktopPreferences,
 ) {
+	var palette by mutableStateOf(DesktopPalette.fromSetting(prefs.getStringOrNull("palette")))
+		private set
+	var darkFlavor by mutableStateOf(CatppuccinFlavor.darkFromSetting(prefs.getStringOrNull("catppuccinDarkFlavor")))
+		private set
+	var accent by mutableStateOf(wingsPurple)
+		private set
 	var theme by mutableStateOf(prefs.getString("theme", "system"))
 		private set
 	var scale by mutableStateOf(prefs.getInt("scale", 100).coerceIn(MIN_UI_SCALE, MAX_UI_SCALE))
@@ -288,6 +299,23 @@ internal class Appearance(
 		language = value
 		useLanguage(value)
 		prefs.putString("language", value)
+	}
+
+	suspend fun refreshAccent() {
+		accent = systemAccentColor() ?: wingsPurple
+	}
+
+	fun choosePalette(value: DesktopPalette) {
+		palette = value
+		prefs.putString("palette", value.name)
+	}
+
+	fun chooseFlavor(flavor: CatppuccinFlavor) {
+		if (flavor.dark) {
+			darkFlavor = flavor
+			prefs.putString("catppuccinDarkFlavor", flavor.name)
+		}
+		chooseTheme(if (flavor.dark) "dark" else "light")
 	}
 
 	fun chooseTheme(value: String) {
@@ -349,7 +377,20 @@ internal fun SettingsPage(
 		}
 		SettingsGroup("theme") {
 			SettingRow("colorTheme") {
-				SettingChoices(listOf("system", "light", "dark"), appearance.theme, appearance::chooseTheme)
+				PaletteChoices(appearance)
+			}
+			if (appearance.palette == DesktopPalette.CATPPUCCIN) {
+				SettingRow(
+					"catppuccinFlavor",
+					minRowWidth = 690.dp,
+					detail = if (appearance.theme == "system") "Latte / ${appearance.darkFlavor.title}" else null,
+				) {
+					FlavorChoices(appearance)
+				}
+			} else {
+				SettingRow("colorMode") {
+					SettingChoices(listOf("system", "light", "dark"), appearance.theme, appearance::chooseTheme)
+				}
 			}
 			SettingRow("language") {
 				SettingChoices(listOf("system", "zh", "en"), appearance.language, appearance::chooseLanguage)
@@ -393,19 +434,73 @@ private fun SettingsGroup(
 @Composable
 private fun SettingRow(
 	title: String,
+	minRowWidth: Dp = 440.dp,
+	detail: String? = null,
 	control: @Composable () -> Unit,
 ) {
+	val heading = @Composable { modifier: Modifier ->
+		Column(modifier) {
+			Text(label(title), style = MaterialTheme.typography.bodyMedium)
+			if (detail != null) Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+		}
+	}
 	BoxWithConstraints(Modifier.fillMaxWidth()) {
-		if (maxWidth >= 440.dp) {
+		if (maxWidth >= minRowWidth) {
 			Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-				Text(label(title), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+				heading(Modifier.weight(1f))
 				control()
 			}
 		} else {
 			Column(Modifier.padding(top = 8.dp)) {
-				Text(label(title), style = MaterialTheme.typography.bodyMedium)
+				heading(Modifier)
 				control()
 			}
+		}
+	}
+}
+
+@Composable
+private fun PaletteChoices(appearance: Appearance) {
+	FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+		for (option in DesktopPalette.entries) {
+			val scheme = appearance.colors(option)
+			FilterChip(
+				selected = appearance.palette == option,
+				onClick = { appearance.choosePalette(option) },
+				leadingIcon = {
+					Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+						for (color in listOf(scheme.primary, scheme.secondary, scheme.tertiary)) {
+							Spacer(Modifier.size(10.dp).background(color, CircleShape))
+						}
+					}
+				},
+				label = { Text(option.title) },
+			)
+		}
+	}
+}
+
+@Composable
+private fun FlavorChoices(appearance: Appearance) {
+	val selected =
+		when (appearance.theme) {
+			"light" -> CatppuccinFlavor.LATTE
+			"dark" -> appearance.darkFlavor
+			else -> null
+		}
+	FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+		FilterChip(
+			selected = selected == null,
+			onClick = { appearance.chooseTheme("system") },
+			label = { Text(label("system")) },
+		)
+		for (flavor in CatppuccinFlavor.entries) {
+			FilterChip(
+				selected = selected == flavor,
+				onClick = { appearance.chooseFlavor(flavor) },
+				leadingIcon = { FlavorSwatch(flavor) },
+				label = { Text(flavor.title) },
+			)
 		}
 	}
 }

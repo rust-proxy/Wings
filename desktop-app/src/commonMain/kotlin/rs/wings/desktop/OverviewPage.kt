@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -34,9 +35,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -179,7 +180,7 @@ internal fun EndpointRow(
 	}
 }
 
-private val heroGradient = Brush.horizontalGradient(listOf(Color(0xFF513AA3), Color(0xFF725AC4)))
+private fun ColorScheme.heroGradient() = Brush.horizontalGradient(listOf(primary, lerp(primary, secondary, 0.55f)))
 
 @Composable
 private fun WelcomeCard(
@@ -189,11 +190,12 @@ private fun WelcomeCard(
 ) {
 	BoxWithConstraints {
 		val compact = maxWidth < 500.dp
+		val scheme = MaterialTheme.colorScheme
 		Column(
 			Modifier
 				.fillMaxWidth()
 				.clip(MaterialTheme.shapes.extraLarge)
-				.background(heroGradient)
+				.background(scheme.heroGradient())
 				.drawBehind {
 					if (compact) return@drawBehind
 					val w = size.width
@@ -209,7 +211,7 @@ private fun WelcomeCard(
 							w * 1.04f,
 							h * (0.43f - i * 0.065f),
 						)
-						drawPath(path, Color.White.copy(alpha = 0.18f), style = Stroke(1.dp.toPx()))
+						drawPath(path, scheme.onPrimary.copy(alpha = 0.18f), style = Stroke(1.dp.toPx()))
 					}
 				}.padding(if (compact) 16.dp else 24.dp),
 			verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 14.dp),
@@ -217,7 +219,7 @@ private fun WelcomeCard(
 			Text(
 				label(if (compact) "addProfile" else "getStarted"),
 				style = MaterialTheme.typography.titleLarge,
-				color = Color.White,
+				color = scheme.onPrimary,
 				fontWeight = FontWeight.SemiBold,
 			)
 			if (!compact) {
@@ -225,7 +227,7 @@ private fun WelcomeCard(
 					label("noProfiles"),
 					Modifier.fillMaxWidth(0.68f),
 					style = MaterialTheme.typography.bodyMedium,
-					color = Color.White,
+					color = scheme.onPrimary,
 				)
 			}
 			val buttonPadding = if (compact) PaddingValues(horizontal = 10.dp) else ButtonDefaults.ContentPadding
@@ -234,7 +236,7 @@ private fun WelcomeCard(
 					onClick = onChoose,
 					enabled = !busy,
 					contentPadding = buttonPadding,
-					colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFF493597)),
+					colors = ButtonDefaults.buttonColors(containerColor = scheme.onPrimary, contentColor = scheme.primary),
 				) {
 					DesktopIcon(Res.drawable.folder_open, null, Modifier.size(18.dp))
 					Text(label("choose"), Modifier.padding(start = 8.dp))
@@ -243,7 +245,7 @@ private fun WelcomeCard(
 					onClick = onSubscribe,
 					enabled = !busy,
 					contentPadding = buttonPadding,
-					colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7059B9), contentColor = Color.White),
+					colors = ButtonDefaults.buttonColors(containerColor = scheme.primaryContainer, contentColor = scheme.onPrimaryContainer),
 				) { Text(label("subscribe")) }
 			}
 		}
@@ -258,8 +260,10 @@ private fun PowerCard(
 	onClick: () -> Unit,
 	modifier: Modifier,
 ) {
-	val container = if (state.running) Color(0xFF5640AC) else Color(0xFF302D44)
-	val ink = Color.White
+	val scheme = MaterialTheme.colorScheme
+	val container = if (state.running) scheme.primary else scheme.surfaceContainerHighest
+	val ink = if (state.running) scheme.onPrimary else scheme.onSurface
+	val power = if (state.running) scheme.onPrimary else scheme.primary
 	val action = label(if (state.running) "stop" else "start")
 	Surface(
 		onClick = onClick,
@@ -272,7 +276,7 @@ private fun PowerCard(
 		Row(
 			Modifier
 				.heightIn(min = 128.dp)
-				.then(if (state.running) Modifier.background(heroGradient) else Modifier)
+				.then(if (state.running) Modifier.background(scheme.heroGradient()) else Modifier)
 				.padding(horizontal = 20.dp, vertical = 14.dp),
 			horizontalArrangement = Arrangement.spacedBy(12.dp),
 			verticalAlignment = Alignment.CenterVertically,
@@ -299,10 +303,15 @@ private fun PowerCard(
 						for (radius in listOf(39.dp, 52.dp, 69.dp)) {
 							drawCircle(ink.copy(alpha = 0.14f), radius.toPx(), style = Stroke(1.dp.toPx()))
 						}
-					}.background(ink, CircleShape),
+					}.background(power, CircleShape),
 				contentAlignment = Alignment.Center,
 			) {
-				DesktopIcon(Res.drawable.power_settings_new, action, Modifier.size(28.dp), tint = container)
+				DesktopIcon(
+					Res.drawable.power_settings_new,
+					action,
+					Modifier.size(28.dp),
+					tint = if (state.running) scheme.primary else scheme.onPrimary,
+				)
 			}
 		}
 	}

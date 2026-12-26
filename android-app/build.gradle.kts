@@ -171,6 +171,7 @@ configurations.configureEach {
 }
 
 android {
+	sourceSets.getByName("main").kotlin.srcDir(rootProject.file("shared/src/composeMain/kotlin"))
 	ndkVersion = providers.gradleProperty("wingsNdkVersion").get()
 	buildToolsVersion = rootProject.extra["buildToolsVersion"] as String
 	val keystore = env("KEYSTORE_FILE")

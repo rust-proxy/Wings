@@ -2,6 +2,9 @@
 
 package rs.wings.desktop
 
+import androidx.compose.ui.graphics.Color
+import platform.AppKit.NSColor
+import platform.AppKit.NSColorSpace
 import platform.Foundation.NSBundle
 import platform.posix.mkdir
 
@@ -12,3 +15,8 @@ internal actual fun posixMkdir(path: String) {
 }
 
 internal actual fun currentExecutablePath(): String? = NSBundle.mainBundle.executablePath
+
+internal actual suspend fun systemAccentColor(): Color? {
+	val color = NSColor.controlAccentColor.colorUsingColorSpace(NSColorSpace.sRGBColorSpace) ?: return null
+	return Color(color.redComponent.toFloat(), color.greenComponent.toFloat(), color.blueComponent.toFloat())
+}
