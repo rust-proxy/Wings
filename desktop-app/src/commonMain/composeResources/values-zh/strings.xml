@@ -16,6 +16,7 @@
 	<string name="removeProfile">移除此配置？</string>
 	<string name="invalidProfile">请检查配置文件是否可读、格式是否正确且适用于当前代理模式。</string>
 	<string name="subscriptionFailed">订阅保存失败，请检查链接、网络和当前模式的 Clash YAML 格式（上限 8 MiB，TUN 为 2 MiB）。</string>
+	<string name="preferencesError">无法读取或保存偏好设置，请检查 ~/.wings/desktop/preferences.json 的内容和权限。</string>
 	<string name="profileReadFailed">读取配置列表失败，请检查 ~/.wings/desktop/profiles.json 的权限和内容。</string>
 	<string name="removeFailed">移除配置失败，请检查文件权限。</string>
 	<string name="theme">外观</string>

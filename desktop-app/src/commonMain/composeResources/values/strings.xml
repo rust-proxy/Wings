@@ -16,6 +16,7 @@
 	<string name="removeProfile">Remove this profile?</string>
 	<string name="invalidProfile">Check the file and its compatibility with the selected proxy mode.</string>
 	<string name="subscriptionFailed">Could not save the subscription. Check the URL, network and Clash YAML for this mode (up to 8 MiB, 2 MiB for TUN).</string>
+	<string name="preferencesError">Preferences could not be loaded or saved. Check the contents and permissions of ~/.wings/desktop/preferences.json.</string>
 	<string name="profileReadFailed">Cannot load saved profiles. Check the permissions and contents of ~/.wings/desktop/profiles.json.</string>
 	<string name="removeFailed">Could not remove the profile. Check file permissions.</string>
 	<string name="theme">Appearance</string>

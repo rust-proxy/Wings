@@ -11,8 +11,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.application
@@ -24,37 +22,18 @@ import java.awt.Dimension
 import java.awt.FileDialog
 import java.io.ByteArrayInputStream
 import java.io.File
-import java.util.prefs.Preferences
 import javax.imageio.ImageIO
-import kotlin.math.roundToInt
-
-private const val MIN_WIDTH = 530
-private const val MIN_HEIGHT = 390
-
-internal class WindowPreferences(
-	private val prefs: DesktopPreferences,
-) {
-	constructor(prefs: Preferences) : this(JvmDesktopPreferences(prefs))
-
-	var size = DpSize(prefs.getInt("width", 960).coerceAtLeast(MIN_WIDTH).dp, prefs.getInt("height", 640).coerceAtLeast(MIN_HEIGHT).dp)
-	val placement = if (prefs.getBoolean("maximized", false)) WindowPlacement.Maximized else WindowPlacement.Floating
-
-	fun save(current: WindowPlacement) {
-		prefs.putInt("width", maxOf(MIN_WIDTH, size.width.value.roundToInt()))
-		prefs.putInt("height", maxOf(MIN_HEIGHT, size.height.value.roundToInt()))
-		prefs.putBoolean("maximized", current == WindowPlacement.Maximized)
-	}
-}
 
 fun main() =
 	application {
 		val scope = rememberCoroutineScope()
 		val session = remember { DesktopSession(scope) }
-		val prefs = remember { JvmDesktopPreferences(Preferences.userNodeForPackage(DesktopCore::class.java)) }
+		val dataDir = remember { File(System.getProperty("user.home"), ".wings/desktop") }
+		val prefs = remember { openDesktopPreferences(dataDir) }
 		val appearance = remember { Appearance(prefs) }
 		val profiles =
 			remember {
-				DesktopProfiles(scope, ProfileStore(File(System.getProperty("user.home"), ".wings/desktop"), prefs.getStringOrNull("profile")))
+				DesktopProfiles(scope, ProfileStore(dataDir, prefs.getStringOrNull("profile")))
 			}
 		val bounds = remember { WindowPreferences(prefs) }
 		val windowState = rememberWindowState(placement = bounds.placement, size = bounds.size)

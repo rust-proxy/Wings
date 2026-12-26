@@ -41,13 +41,6 @@ internal expect fun pathSeparator(): Char
 
 internal expect fun isFilePresent(path: String): Boolean
 
-internal expect fun readTextFile(path: String): String?
-
-internal expect fun writeTextFileAtomic(
-	path: String,
-	content: String,
-)
-
 internal expect fun spawnCtlProcess(executablePath: String): CtlProcess
 
 internal actual val ioDispatcher: CoroutineDispatcher = Dispatchers.IO

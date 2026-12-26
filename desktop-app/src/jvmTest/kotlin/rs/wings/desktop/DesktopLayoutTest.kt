@@ -34,7 +34,6 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowState
@@ -48,9 +47,7 @@ import rs.wings.shared.viewmodel.PanelAction
 import rs.wings.shared.viewmodel.PanelUiState
 import rs.wings.shared.viewmodel.ProxyDelay
 import rs.wings.shared.viewmodel.sampleTraffic
-import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
-import java.util.prefs.Preferences
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -87,7 +84,7 @@ class DesktopLayoutTest {
 								SettingsPage(tun, editable = true, stopped = true, installed = false, onMode = {
 									tun = it
 								}, onManage = {
-								}, appearance = remember { Appearance(JvmDesktopPreferences(Preferences.userNodeForPackage(DesktopLayoutTest::class.java))) })
+								}, appearance = remember { Appearance(InMemoryDesktopPreferences()) })
 							} else {
 								ProfilePage(
 									items = listOf(Profile(name = "example.yaml", filePath = "local")),
@@ -258,23 +255,18 @@ class DesktopLayoutTest {
 
 	@Test
 	fun appearanceSurvivesReopenAndClampsOutOfRangeScale() {
-		val prefs = Preferences.userNodeForPackage(DesktopLayoutTest::class.java).node(UUID.randomUUID().toString())
-		val desktopPrefs = JvmDesktopPreferences(prefs)
-		try {
-			val appearance = Appearance(desktopPrefs)
-			assertEquals("system", appearance.theme)
-			assertEquals(100, appearance.scale)
-			appearance.chooseTheme("dark")
-			appearance.resize(115)
-			assertEquals("dark", Appearance(desktopPrefs).theme)
-			assertEquals(115, Appearance(desktopPrefs).scale)
-			appearance.resize(200)
-			assertEquals(150, Appearance(desktopPrefs).scale)
-			appearance.resize(20)
-			assertEquals(75, Appearance(desktopPrefs).scale)
-		} finally {
-			prefs.removeNode()
-		}
+		val prefs = InMemoryDesktopPreferences()
+		val appearance = Appearance(prefs)
+		assertEquals("system", appearance.theme)
+		assertEquals(100, appearance.scale)
+		appearance.chooseTheme("dark")
+		appearance.resize(115)
+		assertEquals("dark", Appearance(prefs).theme)
+		assertEquals(115, Appearance(prefs).scale)
+		appearance.resize(200)
+		assertEquals(150, Appearance(prefs).scale)
+		appearance.resize(20)
+		assertEquals(75, Appearance(prefs).scale)
 	}
 
 	@Test
@@ -557,10 +549,9 @@ class DesktopLayoutTest {
 
 	@Test
 	fun languageSwitchRecomposesSettingsAndErrorCanBeDismissed() {
-		val prefs = Preferences.userNodeForPackage(DesktopLayoutTest::class.java).node(UUID.randomUUID().toString())
-		val desktopPrefs = JvmDesktopPreferences(prefs)
+		val prefs = InMemoryDesktopPreferences()
 		try {
-			val appearance = Appearance(desktopPrefs)
+			val appearance = Appearance(prefs)
 			appearance.chooseLanguage("zh")
 			runDesktopComposeUiTest {
 				var error by mutableStateOf<String?>("Test error")
@@ -580,19 +571,9 @@ class DesktopLayoutTest {
 				assertTrue(desktopVersion.matches(Regex("""\d+\.\d+\.\d+.*""")))
 				onNodeWithText("Version $desktopVersion").performScrollTo().assertIsDisplayed()
 			}
-			assertEquals("en", Appearance(desktopPrefs).language)
-			val window = WindowPreferences(prefs)
-			window.size = DpSize(510.dp, 300.dp)
-			window.save(WindowPlacement.Maximized)
-			assertEquals(DpSize(530.dp, 390.dp), WindowPreferences(prefs).size)
-			assertEquals(WindowPlacement.Maximized, WindowPreferences(prefs).placement)
-			window.size = DpSize(1024.dp, 768.dp)
-			window.save(WindowPlacement.Floating)
-			assertEquals(window.size, WindowPreferences(prefs).size)
-			assertEquals(WindowPlacement.Floating, WindowPreferences(prefs).placement)
+			assertEquals("en", Appearance(prefs).language)
 		} finally {
 			useLanguage("system")
-			prefs.removeNode()
 		}
 	}
 }

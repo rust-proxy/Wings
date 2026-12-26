@@ -1,5 +1,12 @@
 package rs.wings.desktop
 
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.WindowPlacement
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 import rs.wings.shared.data.Overview
 import rs.wings.shared.service.SessionFailure
 import rs.wings.shared.service.VpnSessionState
@@ -14,50 +21,30 @@ import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 internal class InMemoryDesktopPreferences : DesktopPreferences {
-	private val strings = mutableMapOf<String, String>()
-	private val ints = mutableMapOf<String, Int>()
-	private val booleans = mutableMapOf<String, Boolean>()
+	private val entries = mutableMapOf<String, JsonElement>()
 
-	override fun getString(
-		key: String,
-		default: String,
-	): String = strings[key] ?: default
+	override fun get(key: String): JsonPrimitive? = entries[key] as? JsonPrimitive
 
-	override fun getStringOrNull(key: String): String? = strings[key]
-
-	override fun putString(
-		key: String,
-		value: String,
-	) {
-		strings[key] = value
-	}
-
-	override fun getInt(
-		key: String,
-		default: Int,
-	): Int = ints[key] ?: default
-
-	override fun putInt(
-		key: String,
-		value: Int,
-	) {
-		ints[key] = value
-	}
-
-	override fun getBoolean(
-		key: String,
-		default: Boolean,
-	): Boolean = booleans[key] ?: default
-
-	override fun putBoolean(
-		key: String,
-		value: Boolean,
-	) {
-		booleans[key] = value
+	override fun edit(block: JsonObjectBuilder.() -> Unit) {
+		entries.putAll(buildJsonObject(block))
 	}
 }
 
 class DesktopCommonTest {
+	@Test
+	fun windowPreferencesClampSizeAndSavePlacement() {
+		val prefs = InMemoryDesktopPreferences()
+		val window = WindowPreferences(prefs)
+		window.size = DpSize(510.dp, 300.dp)
+		window.save(WindowPlacement.Maximized)
+		assertEquals(DpSize(530.dp, 390.dp), WindowPreferences(prefs).size)
+		assertEquals(WindowPlacement.Maximized, WindowPreferences(prefs).placement)
+		window.size = DpSize(1024.dp, 768.dp)
+		window.save(WindowPlacement.Floating)
+		assertEquals(window.size, WindowPreferences(prefs).size)
+		assertEquals(WindowPlacement.Floating, WindowPreferences(prefs).placement)
+	}
+
 	@Test
 	fun sanitizeProxyUrlValidatesSchemesHostsAndPorts() {
 		assertNull(sanitizeProxyUrl(null))

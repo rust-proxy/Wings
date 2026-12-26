@@ -73,6 +73,7 @@ import rs.wings.desktop.resources.overview
 import rs.wings.desktop.resources.pause
 import rs.wings.desktop.resources.peakRate
 import rs.wings.desktop.resources.performance
+import rs.wings.desktop.resources.preferencesError
 import rs.wings.desktop.resources.profile
 import rs.wings.desktop.resources.profileEditFailed
 import rs.wings.desktop.resources.profileName
@@ -157,6 +158,7 @@ internal val desktopStringResources: Map<String, StringResource> =
 		"invalidProfile" to Res.string.invalidProfile,
 		"subscriptionFailed" to Res.string.subscriptionFailed,
 		"profileReadFailed" to Res.string.profileReadFailed,
+		"preferencesError" to Res.string.preferencesError,
 		"removeFailed" to Res.string.removeFailed,
 		"theme" to Res.string.theme,
 		"gpuRendering" to Res.string.gpuRendering,

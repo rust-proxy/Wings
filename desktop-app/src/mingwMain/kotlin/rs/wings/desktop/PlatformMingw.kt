@@ -8,36 +8,51 @@ import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.alloc
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.ptr
+import kotlinx.cinterop.sizeOf
 import kotlinx.cinterop.toKString
 import kotlinx.cinterop.usePinned
 import kotlinx.cinterop.value
+import kotlinx.cinterop.wcstr
 import platform.posix.SEEK_END
 import platform.posix.SEEK_SET
+import platform.posix._wfopen
 import platform.posix.fclose
-import platform.posix.fopen
 import platform.posix.fread
 import platform.posix.fseek
 import platform.posix.ftell
 import platform.posix.fwrite
 import platform.posix.getenv
+import platform.posix.memset
 import platform.windows.CREATE_NO_WINDOW
 import platform.windows.CloseHandle
 import platform.windows.CreateDirectoryW
+import platform.windows.CreateFileW
 import platform.windows.CreatePipe
 import platform.windows.CreateProcessW
 import platform.windows.DWORDVar
+import platform.windows.DeleteFileW
 import platform.windows.DwmGetColorizationColor
 import platform.windows.FILETIME
+import platform.windows.FILE_ATTRIBUTE_NORMAL
+import platform.windows.FILE_SHARE_READ
+import platform.windows.FILE_SHARE_WRITE
 import platform.windows.FileTimeToLocalFileTime
 import platform.windows.FileTimeToSystemTime
+import platform.windows.GENERIC_WRITE
+import platform.windows.GetEnvironmentVariableW
 import platform.windows.GetFileAttributesW
 import platform.windows.GetModuleFileNameW
 import platform.windows.HANDLE
 import platform.windows.HANDLEVar
 import platform.windows.HANDLE_FLAG_INHERIT
 import platform.windows.INVALID_FILE_ATTRIBUTES
+import platform.windows.INVALID_HANDLE_VALUE
+import platform.windows.LOCKFILE_EXCLUSIVE_LOCK
+import platform.windows.LockFileEx
 import platform.windows.MOVEFILE_REPLACE_EXISTING
 import platform.windows.MoveFileExW
+import platform.windows.OPEN_ALWAYS
+import platform.windows.OVERLAPPED
 import platform.windows.PROCESS_INFORMATION
 import platform.windows.ReadFile
 import platform.windows.SECURITY_ATTRIBUTES
@@ -76,10 +91,15 @@ private fun Int.pad4(): String = toString().padStart(4, '0')
 
 internal actual fun envVar(name: String): String? = getenv(name)?.toKString()
 
-internal actual fun userHomeDirectory(): String =
-	envVar("USERPROFILE")?.takeIf { it.isNotBlank() }
-		?: envVar("HOME")?.takeIf { it.isNotBlank() }
-		?: "."
+internal actual fun userHomeDirectory(): String {
+	val size = GetEnvironmentVariableW("USERPROFILE", null, 0u)
+	if (size > 1u) {
+		val buf = UShortArray(size.toInt())
+		val len = buf.usePinned { GetEnvironmentVariableW("USERPROFILE", it.addressOf(0), size) }
+		if (len in 1u until size) return buf.toKStringFromUtf16(len.toInt())
+	}
+	return envVar("HOME")?.takeIf { it.isNotBlank() } ?: "."
+}
 
 internal actual fun currentExecutablePath(): String? {
 	val buf = UShortArray(4096)
@@ -99,18 +119,21 @@ internal actual fun pathSeparator(): Char = '\\'
 internal actual fun isFilePresent(path: String): Boolean = GetFileAttributesW(path) != INVALID_FILE_ATTRIBUTES
 
 internal actual fun readTextFile(path: String): String? {
-	val file = fopen(path, "rb") ?: return null
+	val file =
+		memScoped { _wfopen(path.wcstr.ptr, "rb".wcstr.ptr) }
+			?: if (!isFilePresent(path)) return null else error("Cannot read preferences")
 	return try {
-		if (fseek(file, 0, SEEK_END) != 0) return null
+		check(fseek(file, 0, SEEK_END) == 0)
 		val size = ftell(file)
 		if (size <= 0) return ""
-		if (fseek(file, 0, SEEK_SET) != 0) return null
+		check(fseek(file, 0, SEEK_SET) == 0)
 		val bytes = ByteArray(size)
 		val readCount =
 			bytes.usePinned { pinned ->
 				fread(pinned.addressOf(0), 1u, bytes.size.toULong(), file).toInt()
 			}
-		bytes.decodeToString(0, readCount)
+		check(readCount == bytes.size)
+		bytes.decodeToString(throwOnInvalidSequence = true)
 	} finally {
 		fclose(file)
 	}
@@ -130,14 +153,41 @@ private fun ensureWindowsParentDirs(path: String) {
 	CreateDirectoryW(normalized, null)
 }
 
+internal actual fun withPreferenceLock(
+	path: String,
+	action: () -> Unit,
+) {
+	ensureWindowsParentDirs(path)
+	val handle =
+		CreateFileW(
+			path,
+			GENERIC_WRITE.toUInt(),
+			(FILE_SHARE_READ or FILE_SHARE_WRITE).toUInt(),
+			null,
+			OPEN_ALWAYS.toUInt(),
+			FILE_ATTRIBUTE_NORMAL.toUInt(),
+			null,
+		)
+	check(handle != INVALID_HANDLE_VALUE)
+	try {
+		memScoped {
+			val offset = alloc<OVERLAPPED>()
+			memset(offset.ptr, 0, sizeOf<OVERLAPPED>().toULong())
+			check(LockFileEx(handle, LOCKFILE_EXCLUSIVE_LOCK.toUInt(), 0u, 1u, 0u, offset.ptr) != 0)
+			action()
+		}
+	} finally {
+		CloseHandle(handle)
+	}
+}
+
 internal actual fun writeTextFileAtomic(
 	path: String,
 	content: String,
 ) {
-	ensureWindowsParentDirs(path)
 	val tempPath = "$path.tmp"
 	val bytes = content.encodeToByteArray()
-	val file = fopen(tempPath, "wb") ?: error("Cannot open $tempPath for writing")
+	val file = memScoped { _wfopen(tempPath.wcstr.ptr, "wb".wcstr.ptr) } ?: error("Cannot open preferences for writing")
 	val wrote =
 		try {
 			if (bytes.isEmpty()) {
@@ -148,12 +198,17 @@ internal actual fun writeTextFileAtomic(
 				}
 			}
 		} finally {
-			fclose(file)
+			if (fclose(file) != 0) {
+				DeleteFileW(tempPath)
+				error("Failed to flush preferences")
+			}
 		}
 	if (wrote != bytes.size) {
+		DeleteFileW(tempPath)
 		error("Short write to $tempPath")
 	}
 	if (MoveFileExW(tempPath, path, MOVEFILE_REPLACE_EXISTING.toUInt()) == 0) {
+		DeleteFileW(tempPath)
 		error("Failed to move $tempPath to $path")
 	}
 }

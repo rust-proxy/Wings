@@ -26,43 +26,6 @@ import java.text.NumberFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.TimeUnit
-import java.util.prefs.Preferences
-
-internal class JvmDesktopPreferences(
-	private val prefs: Preferences,
-) : DesktopPreferences {
-	override fun getString(
-		key: String,
-		default: String,
-	): String = prefs.get(key, default)
-
-	override fun getStringOrNull(key: String): String? = prefs.get(key, null)
-
-	override fun putString(
-		key: String,
-		value: String,
-	) = prefs.put(key, value)
-
-	override fun getInt(
-		key: String,
-		default: Int,
-	): Int = prefs.getInt(key, default)
-
-	override fun putInt(
-		key: String,
-		value: Int,
-	) = prefs.putInt(key, value)
-
-	override fun getBoolean(
-		key: String,
-		default: Boolean,
-	): Boolean = prefs.getBoolean(key, default)
-
-	override fun putBoolean(
-		key: String,
-		value: Boolean,
-	) = prefs.putBoolean(key, value)
-}
 
 internal actual val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 

@@ -8,40 +8,6 @@ import androidx.compose.ui.Modifier
 import kotlinx.coroutines.CoroutineDispatcher
 import org.jetbrains.compose.resources.StringResource
 
-internal interface DesktopPreferences {
-	fun getString(
-		key: String,
-		default: String,
-	): String
-
-	fun getStringOrNull(key: String): String?
-
-	fun putString(
-		key: String,
-		value: String,
-	)
-
-	fun getInt(
-		key: String,
-		default: Int,
-	): Int
-
-	fun putInt(
-		key: String,
-		value: Int,
-	)
-
-	fun getBoolean(
-		key: String,
-		default: Boolean,
-	): Boolean
-
-	fun putBoolean(
-		key: String,
-		value: Boolean,
-	)
-}
-
 internal expect val ioDispatcher: CoroutineDispatcher
 
 internal expect fun copyToClipboard(text: String)

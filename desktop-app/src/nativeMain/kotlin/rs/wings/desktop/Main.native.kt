@@ -14,8 +14,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.rememberWindowState
 import com.compose.sdl.AppWindowIcon
@@ -24,28 +22,7 @@ import com.compose.sdl.Window
 import com.compose.sdl.nativeComposeApp
 import com.compose.sdl.showOpenFileDialog
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 import kotlin.time.TimeSource
-
-internal const val MIN_WIDTH = 530
-internal const val MIN_HEIGHT = 390
-
-internal class NativeWindowPreferences(
-	private val prefs: DesktopPreferences,
-) {
-	var size =
-		DpSize(
-			prefs.getInt("width", 960).coerceAtLeast(MIN_WIDTH).dp,
-			prefs.getInt("height", 640).coerceAtLeast(MIN_HEIGHT).dp,
-		)
-	val placement = if (prefs.getBoolean("maximized", false)) WindowPlacement.Maximized else WindowPlacement.Floating
-
-	fun save(current: WindowPlacement) {
-		prefs.putInt("width", maxOf(MIN_WIDTH, size.width.value.roundToInt()))
-		prefs.putInt("height", maxOf(MIN_HEIGHT, size.height.value.roundToInt()))
-		prefs.putBoolean("maximized", current == WindowPlacement.Maximized)
-	}
-}
 
 fun main() {
 	val startMark = TimeSource.Monotonic.markNow()
@@ -56,7 +33,7 @@ fun main() {
 	nativeComposeApp {
 		val scope = rememberCoroutineScope()
 		val dataDir = remember { joinPath(userHomeDirectory(), ".wings", "desktop") }
-		val prefs = remember { JsonDesktopPreferences(joinPath(dataDir, "preferences.json")) }
+		val prefs = remember { JsonDesktopPreferences(joinPath(dataDir, PREFERENCES_FILE)) }
 		val appearance = remember { Appearance(prefs) }
 		val ctl = remember { CtlClient(::resolveNativeCorePath) }
 		val session =
@@ -74,7 +51,7 @@ fun main() {
 					store = ProfileStore(dataDir, prefs.getStringOrNull("profile"), NativeProfileBackend(ctl)),
 				)
 			}
-		val bounds = remember { NativeWindowPreferences(prefs) }
+		val bounds = remember { WindowPreferences(prefs) }
 		val windowState = rememberWindowState(placement = bounds.placement, size = bounds.size)
 		LaunchedEffect(windowState) {
 			snapshotFlow { windowState.size.takeIf { windowState.placement == WindowPlacement.Floating && !windowState.isMinimized } }

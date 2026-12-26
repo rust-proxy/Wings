@@ -15,7 +15,7 @@ internal fun DesktopApp(
 	session: DesktopSession,
 	profiles: DesktopProfiles,
 	appearance: Appearance,
-	prefs: DesktopPreferences,
+	prefs: JsonDesktopPreferences,
 	visible: Boolean,
 	renderer: RendererInfo? = null,
 	onChooseFile: (initialDirectory: String?, onSelected: (String) -> Unit) -> Unit,
@@ -45,8 +45,14 @@ internal fun DesktopApp(
 	DesktopLayout(
 		page,
 		onNavigate = { page = it },
-		error = (profiles.error ?: session.error)?.hideUrls(),
-		onDismissError = { if (profiles.error != null) profiles.clearError() else session.clearError() },
+		error = (profiles.error ?: session.error)?.hideUrls() ?: if (prefs.storageError) label("preferencesError") else null,
+		onDismissError = {
+			when {
+				profiles.error != null -> profiles.clearError()
+				session.error != null -> session.clearError()
+				else -> prefs.dismissError()
+			}
+		},
 	) { landscape ->
 		when (page) {
 			DesktopPage.Overview ->

@@ -16,7 +16,12 @@ import kotlinx.cinterop.set
 import kotlinx.cinterop.toKString
 import kotlinx.cinterop.usePinned
 import kotlinx.cinterop.value
+import platform.posix.ENOENT
+import platform.posix.F_LOCK
 import platform.posix.F_OK
+import platform.posix.O_CLOEXEC
+import platform.posix.O_CREAT
+import platform.posix.O_WRONLY
 import platform.posix.SEEK_END
 import platform.posix.SEEK_SET
 import platform.posix.SIGKILL
@@ -28,6 +33,7 @@ import platform.posix._exit
 import platform.posix.access
 import platform.posix.close
 import platform.posix.dup2
+import platform.posix.errno
 import platform.posix.execv
 import platform.posix.fclose
 import platform.posix.fopen
@@ -35,10 +41,12 @@ import platform.posix.fork
 import platform.posix.fread
 import platform.posix.fseek
 import platform.posix.ftell
-import platform.posix.fwrite
 import platform.posix.getenv
 import platform.posix.kill
 import platform.posix.localtime_r
+import platform.posix.lockf
+import platform.posix.mkstemp
+import platform.posix.open
 import platform.posix.pipe
 import platform.posix.read
 import platform.posix.rename
@@ -81,18 +89,19 @@ internal actual fun pathSeparator(): Char = '/'
 internal actual fun isFilePresent(path: String): Boolean = access(path, F_OK) == 0
 
 internal actual fun readTextFile(path: String): String? {
-	val file = fopen(path, "rb") ?: return null
+	val file = fopen(path, "rb") ?: if (errno == ENOENT) return null else error("Cannot read preferences")
 	return try {
-		if (fseek(file, 0, SEEK_END) != 0) return null
+		check(fseek(file, 0, SEEK_END) == 0)
 		val size = ftell(file)
 		if (size <= 0L) return ""
-		if (fseek(file, 0, SEEK_SET) != 0) return null
+		check(fseek(file, 0, SEEK_SET) == 0)
 		val bytes = ByteArray(size.toInt())
 		val readCount =
 			bytes.usePinned { pinned ->
 				fread(pinned.addressOf(0), 1u, bytes.size.toULong(), file).toInt()
 			}
-		bytes.decodeToString(0, readCount)
+		check(readCount == bytes.size)
+		bytes.decodeToString(throwOnInvalidSequence = true)
 	} finally {
 		fclose(file)
 	}
@@ -109,33 +118,49 @@ private fun ensureParentDirs(path: String) {
 	}
 }
 
+internal actual fun withPreferenceLock(
+	path: String,
+	action: () -> Unit,
+) {
+	ensureParentDirs(path)
+	val fd = open(path, O_WRONLY or O_CREAT or O_CLOEXEC, 0x180)
+	check(fd >= 0)
+	try {
+		// FileChannel uses POSIX record locks, not flock.
+		check(lockf(fd, F_LOCK, 1L) == 0)
+		action()
+	} finally {
+		close(fd)
+	}
+}
+
 internal actual fun writeTextFileAtomic(
 	path: String,
 	content: String,
 ) {
-	ensureParentDirs(path)
-	val tempPath = "$path.tmp"
-	val bytes = content.encodeToByteArray()
-	val file = fopen(tempPath, "wb") ?: error("Cannot open $tempPath for writing")
-	val wrote =
+	memScoped {
+		val template = "$path.XXXXXX".cstr.ptr
+		val fd = mkstemp(template)
+		check(fd >= 0)
+		val tempPath = template.toKString()
 		try {
-			if (bytes.isEmpty()) {
-				0
-			} else {
+			try {
+				val bytes = content.encodeToByteArray()
 				bytes.usePinned { pinned ->
-					fwrite(pinned.addressOf(0), 1u, bytes.size.toULong(), file).toInt()
+					var offset = 0
+					while (offset < bytes.size) {
+						val written = write(fd, pinned.addressOf(offset), (bytes.size - offset).toULong())
+						check(written > 0)
+						offset += written.toInt()
+					}
 				}
+			} finally {
+				check(close(fd) == 0)
 			}
+			check(rename(tempPath, path) == 0)
 		} finally {
-			fclose(file)
+			unlink(tempPath)
 		}
-	if (wrote != bytes.size) {
-		unlink(tempPath)
-		error("Short write to $tempPath")
-	}
-	if (rename(tempPath, path) != 0) {
-		unlink(tempPath)
-		error("Failed to rename $tempPath to $path")
 	}
 }
 

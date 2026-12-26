@@ -47,6 +47,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import kotlinx.serialization.json.put
 import rs.wings.desktop.resources.Res
 import rs.wings.desktop.resources.arrow_drop_down
 import rs.wings.desktop.resources.folder_open
@@ -311,11 +312,12 @@ internal class Appearance(
 	}
 
 	fun chooseFlavor(flavor: CatppuccinFlavor) {
-		if (flavor.dark) {
-			darkFlavor = flavor
-			prefs.putString("catppuccinDarkFlavor", flavor.name)
+		if (flavor.dark) darkFlavor = flavor
+		theme = if (flavor.dark) "dark" else "light"
+		prefs.edit {
+			if (flavor.dark) put("catppuccinDarkFlavor", flavor.name)
+			put("theme", theme)
 		}
-		chooseTheme(if (flavor.dark) "dark" else "light")
 	}
 
 	fun chooseTheme(value: String) {
