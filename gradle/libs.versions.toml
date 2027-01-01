@@ -2,13 +2,13 @@
 composeMultiplatform = "1.13.0"
 composeDesktopNative = "1.13.0-2"
 materialKolor = "6.1.1"
-firebaseBom = "35.2.0"
+firebaseBom = "35.3.0"
 googleServices = "4.6.0"
 crashlyticsPlugin = "3.0.8"
 agp = "9.5.3"
 kotlin = "2.5.0"
 rust-android-gradle = "0.12.0"
-coreKtx = "1.19.1"
+coreKtx = "1.20.0"
 junit = "4.13.2"
 coroutines = "1.11.0"
 serialization = "1.13.0"
@@ -20,10 +20,10 @@ activityCompose = "1.13.0"
 composeBom = "2026.12.00"
 androidx-appcompat = "1.8.0"
 composeDestinations = "2.3.0"
-ksp-plugin = "2.3.15"
-ktlint = "15.0.0"
+ksp-plugin = "2.3.16"
+ktlint = "15.0.1"
 compose = "1.7.8"
-ktlint-compose = "0.6.10"
+ktlint-compose = "0.7.0"
 
 [libraries]
 jbr-api = { module = "org.jetbrains.runtime:jbr-api", version = "1.12.0" }
@@ -45,7 +45,7 @@ desktop-ui-test = { module = "org.jetbrains.compose.ui:ui-test", version.ref = "
 firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "firebaseBom" }
 firebase-analytics = { module = "com.google.firebase:firebase-analytics" }
 firebase-crashlytics-ndk = { module = "com.google.firebase:firebase-crashlytics-ndk" }
-protobuf-lite = { module = "com.google.protobuf:protobuf-javalite", version = "4.36.2" }
+protobuf-lite = { module = "com.google.protobuf:protobuf-javalite", version = "4.37.1" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "androidx-appcompat" }
 androidx-lifecycle-viewmodel-compose = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "lifecycleRuntimeKtx" }
